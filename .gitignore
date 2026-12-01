@@ -1,0 +1,12 @@
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+# Ignore local credentials; keep only the empty environment template in version control.
+.env
+.env.*
+!.env.example
