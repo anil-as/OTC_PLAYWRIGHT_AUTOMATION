@@ -1,0 +1,34 @@
+name: Playwright Tests
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+jobs:
+  test:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: lts/*
+    - name: Install dependencies
+      run: npm ci
+    - name: Install Playwright Browsers
+      run: npx playwright install --with-deps
+    - name: Run Playwright tests
+      # Headed Chromium needs a virtual display on Linux. This runner must also
+      # have network access to the configured internal JDE environment.
+      run: xvfb-run -a npm test
+      env:
+        # Store credentials in GitHub Actions secrets; .env is intentionally ignored.
+        JDE_URL: ${{ secrets.JDE_URL }}
+        JDE_USER_ID: ${{ secrets.JDE_USER_ID }}
+        JDE_PASSWORD: ${{ secrets.JDE_PASSWORD }}
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: playwright-report
+        path: playwright-report/
+        retention-days: 30
