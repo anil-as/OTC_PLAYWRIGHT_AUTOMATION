@@ -1,0 +1,17 @@
+import { test, expect } from '@playwright/test';
+
+test('test', async ({ page }) => {
+  await page.locator('#drop_mainmenu').click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('Databrowser');
+  const page1Promise = page.waitForEvent('popup');
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
+  const page1 = await page1Promise;
+  await page1.locator('#table').check();
+  await page1.locator('#tableName').click();
+  await page1.locator('#tableName').fill('F41021');
+  await page1.locator('#tableName').press('Tab');
+  await page1.locator('#dataSource').press('Tab');
+  const page2Promise = page1.waitForEvent('popup');
+  await page1.getByRole('button', { name: 'OK' }).press('Enter');
+  const page2 = await page2Promise;
+});

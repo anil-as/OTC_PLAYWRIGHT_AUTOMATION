@@ -1,0 +1,25 @@
+import { test, expect } from '@playwright/test';
+
+test('test', async ({ page }) => {
+  await page.locator('#drop_mainmenu').click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('P4205 ODC0002');
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Order Number' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Order Number' }).fill('482494');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Order Number' }).press('Tab');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Order Type' }).fill('S1');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Find (Ctrl+Alt+I)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Select (Ctrl+Alt+S)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Select all fetched records' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Find (Ctrl+Alt+I)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Select (Ctrl+Alt+S)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Select all fetched records' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Find (Ctrl+Alt+I)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Select (Ctrl+Alt+S)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Select all fetched records' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Find (Ctrl+Alt+I)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Close (Ctrl+Alt+L)' }).click();
+});

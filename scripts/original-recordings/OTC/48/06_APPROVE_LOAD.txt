@@ -1,0 +1,26 @@
+import { test, expect } from '@playwright/test';
+
+test('test', async ({ page }) => {
+  await page.goto('http://erpwebdeva22.oildri.com:83/jde/E1Menu.maf?RENDER_MAFLET=E1Menu&jdeowpBackButtonProtect=PROTECTED');
+  await page.locator('#drop_mainmenu').click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('P4960 ODC0012');
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Load Number' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Load Number' }).fill('851946');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Load Number' }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Select all fetched records' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('a').filter({ hasText: 'Row' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#HE0_156hc_Row_Exit-HE0_181-Show').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByText('ODC Tender Load').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#C0_156HeaderMenu > tbody > tr > td:nth-child(2)').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#HE0_156hc_Row_Exit-HE0_181-Show').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByText('ODC Accept Tender').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Date Accepted' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Date Accepted' }).fill('12/08/2026');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('a').filter({ hasText: 'Row' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#HE0_156hc_Row_Exit-HE0_181-Show').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByText('Approve Load').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Close (Ctrl+Alt+L)' }).click();
+});

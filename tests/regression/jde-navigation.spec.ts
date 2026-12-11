@@ -1,0 +1,77 @@
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import { JdeForm } from '../../src/common/form';
+import { JdePopupForm } from '../../src/common/form';
+import { JdeMessageProcessor } from '../../src/utils/jdeMessages';
+
+for (const scenario of ['after-submit', 'before-submit', 'repeated-navigation', 'loading-document', 'warning', 'error',
+  'unknown-panel', 'script-error', 'closed-browser', 'navigation-then-script-error', 'persistent-navigation', 'popup'] as const) {
+  test(`shared message reads handle document replacement without replaying actions: ${scenario}`, async ({ page }) => {
+    if (scenario !== 'popup') await page.setContent('<iframe name="e1menuAppIframe"></iframe>');
+    const target = scenario === 'popup' ? page : page.frames().find(frame => frame.name() === 'e1menuAppIframe')!;
+    await target.setContent(`<body>
+      <div id="formHeading">Report Literal Entry</div><div id="jdeINYFE"></div>
+      <button id="ok">OK</button><div id="done" hidden>Saved</div>
+      <script>
+        window.clicks=0;
+        document.getElementById('ok').onclick=()=>{
+          window.clicks++;
+          const panel=document.getElementById('jdeINYFE');
+          if (${scenario === 'error'}) panel.textContent='This form has 1 Errors 0 Warnings Invalid report literal';
+          else if (${scenario === 'unknown-panel'}) panel.textContent='Unexpected unreadable issue format';
+          else if (${scenario === 'warning'}&&window.clicks===1) panel.textContent='This form has 0 Errors 1 Warnings Confirm literal';
+          else { panel.textContent=''; document.getElementById('done').hidden=false; }
+        };
+      </script>`);
+    const realForm = scenario === 'popup' ? new JdePopupForm(page) : new JdeForm(page);
+    let submitted = false;
+    let interruptions = 0;
+    const maximum = scenario === 'persistent-navigation' ? Infinity
+      : scenario === 'repeated-navigation' ? 3 : scenario === 'navigation-then-script-error' ? 2 : 1;
+    const wrap = (locator: Locator): Locator => new Proxy(locator, {
+      get(panel, property) {
+        if (property === 'filter') return (...args: Parameters<Locator['filter']>) => wrap(panel.filter(...args));
+        if (property === 'evaluateAll') return async (...args: unknown[]) => {
+          if ((submitted || scenario === 'before-submit') && interruptions < maximum) {
+            interruptions++;
+            if (scenario === 'loading-document') return { ready: false, text: '' };
+            if (scenario === 'script-error' || (scenario === 'navigation-then-script-error' && interruptions === 2)) throw new Error('Unexpected issue-panel script error');
+            if (scenario === 'closed-browser') throw new Error('Target page, context or browser has been closed');
+            throw new Error('locator.evaluateAll: Execution context was destroyed, most likely because of a navigation');
+          }
+          return Reflect.apply(panel.evaluateAll, panel, args);
+        };
+        const member = Reflect.get(panel, property, panel);
+        return typeof member === 'function' ? member.bind(panel) : member;
+      },
+    });
+    const frame = new Proxy(realForm.frame, {
+      get(scope, property) {
+        if (property === 'locator') return (...args: Parameters<Page['locator']>) => {
+          const locator = scope.locator(...args);
+          return args[0] === '#jdeINYFE' ? wrap(locator) : locator;
+        };
+        const member = Reflect.get(scope, property, scope);
+        return typeof member === 'function' ? member.bind(scope) : member;
+      },
+    });
+    const messages = new JdeMessageProcessor({
+      frame, errorAllowance: undefined,
+      waitForIdle: () => realForm.waitForIdle(),
+      submitButton: name => realForm.submitButton(name),
+    });
+    const action = messages.actionAndContinue(async () => {
+      await target.getByRole('button', { name: 'OK', exact: true }).click();
+      submitted = true;
+    }, () => target.locator('#done').isVisible(), 'open report literal during navigation');
+    const failure = scenario === 'error' ? /Invalid report literal/
+      : scenario === 'unknown-panel' ? /Unrecognized JDE message panel/
+      : scenario === 'script-error' || scenario === 'navigation-then-script-error' ? /Unexpected issue-panel script error/
+      : scenario === 'closed-browser' ? /Target page, context or browser has been closed/
+      : scenario === 'persistent-navigation' ? /remained unreadable during navigation/ : undefined;
+    if (failure) await expect(action).rejects.toThrow(failure);
+    else await action;
+    expect(await target.evaluate(() => (window as unknown as { clicks: number }).clicks)).toBe(scenario === 'warning' ? 2 : 1);
+    if (scenario === 'persistent-navigation') expect(interruptions).toBeGreaterThan(1);
+    else expect(interruptions).toBe(maximum);
+  });
+}

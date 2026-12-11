@@ -1,0 +1,57 @@
+// 03 - Hold Process: preserved password and release recording sections.
+
+// Hold password recording
+import { test, expect } from '@playwright/test';
+
+test('test', async ({ page }) => {
+  await page.goto('http://erpwebdeva22.oildri.com:83/jde/E1Menu.maf?RENDER_MAFLET=E1Menu&jdeowpBackButtonProtect=PROTECTED');
+  await page.locator('#drop_mainmenu').click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('P43070');
+  await page.getByRole('textbox', { name: 'Fast Path' }).click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('P43070 ODC0001');
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
+  await page.getByRole('cell', { name: 'Loading...' }).getByRole('img').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').fill('482379');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Row:' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('a').filter({ hasText: 'Row' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByText('Release').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Password' }).fill('ro');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Close (Ctrl+Alt+L)' }).click();
+  await page.locator('#drop_mainmenu').click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('P42090');
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Hold Code' }).fill('C1');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Branch/Plant' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Branch/Plant' }).fill('1501');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Find (Ctrl+Alt+I)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Row:' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Select (Ctrl+Alt+S)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Password' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Cancel (Ctrl+Alt+L)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Close (Ctrl+Alt+L)' }).click();
+});
+
+// Hold release recording
+import { test, expect } from '@playwright/test';
+
+test('test', async ({ page }) => {
+  await page.goto('http://erpwebdeva22.oildri.com:83/jde/E1Menu.maf?RENDER_MAFLET=E1Menu&jdeowpBackButtonProtect=PROTECTED');
+  await page.locator('#drop_mainmenu').click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('P43070');
+  await page.getByRole('textbox', { name: 'Fast Path' }).click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('P43070 ODC0001');
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
+  await page.getByRole('cell', { name: 'Loading...' }).getByRole('img').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').fill('482379');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Row:' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('a').filter({ hasText: 'Row' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByText('Release').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Password' }).fill('ro');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Close (Ctrl+Alt+L)' }).click();
+});

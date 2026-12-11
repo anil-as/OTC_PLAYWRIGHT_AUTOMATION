@@ -1,0 +1,11 @@
+{
+  "files.associations": {
+    "*.feature": "cucumber"
+  },
+  "cucumber.features": ["src/features/**/*.feature"],
+  "cucumber.glue": ["src/steps/**/*.step.ts"],
+  "[cucumber]": {
+    "editor.semanticHighlighting.enabled": true,
+    "editor.wordWrap": "on"
+  }
+}

@@ -1,0 +1,34 @@
+import { test, expect } from '@playwright/test';
+
+test('test', async ({ page }) => {
+  await page.goto('http://erpwebdeva22.oildri.com:83/jde/E1Menu.maf?RENDER_MAFLET=E1Menu&jdeowpBackButtonProtect=PROTECTED');
+  await page1.goto('http://erpwebdeva22.oildri.com:83/jde/DataBrowser.mafService?e1UserActInfo=true&e1.mode=view&e1.namespace=&RENDER_MAFLET=E1Menu&e1.state=maximized&e1.service=DataBrowser');
+  await page.locator('#drop_mainmenu').click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('P4114');
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Add (Ctrl+Alt+A)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Branch/Plant' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Branch/Plant' }).fill('1501');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Transaction Date' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Transaction Date' }).fill('12/08/2026');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'G/L Date' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'G/L Date' }).fill('12/08/2026');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('.JSTextfield').first().click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('.JSTextfield').first().fill('A11212R');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('.JSTextfield').first().press('Tab');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('td:nth-child(5) > div > .JSTextfield').fill('1000');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('td:nth-child(5) > div > .JSTextfield').press('Tab');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('td:nth-child(6) > div > .JSTextfield').fill('TN');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('td:nth-child(6) > div > .JSTextfield').press('Tab');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('td:nth-child(7) > div > .JSTextfield').press('Tab');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('td:nth-child(8) > div > .JSTextfield').press('Tab');
+
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('td:nth-child(9) > div > .JSTextfield').fill('PKGCOMP');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('td:nth-child(9) > div > .JSTextfield').press('Tab');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('td:nth-child(10) > div > .JSTextfield').fill('4977845');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Select all fetched records' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Cancel (Ctrl+Alt+L)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Close (Ctrl+Alt+L)' }).click();
+});

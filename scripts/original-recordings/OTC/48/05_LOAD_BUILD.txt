@@ -1,0 +1,33 @@
+﻿import { test, expect } from '@playwright/test';
+
+test('test', async ({ page }) => {
+  await page.locator('#drop_mainmenu').click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('P4915 ODC0012');
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'OrderNumber' }).fill('482442');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('cell', { name: 'Find (Ctrl+Alt+I)', exact: true }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Find (Ctrl+Alt+I)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Row:' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Row:' }).click({
+    button: 'right'
+  });
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('.cellCentered.iconCentered').first().click({
+    button: 'right'
+  });
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#HE0_142hc_Row_Exit-HE0_170-Show').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByText('Select Shipment').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('a').filter({ hasText: 'Form' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByText('Load Build').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Add (Ctrl+Alt+A)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Vehicle Type' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Vehicle Type' }).fill('CHOP80');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Vehicle Type' }).press('Tab');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Mode of Trn' }).fill('HOP');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Carrier Number' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Carrier Number' }).fill('300005');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+ await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Load Number' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Select all fetched records' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Close (Ctrl+Alt+L)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Close (Ctrl+Alt+L)' }).click();

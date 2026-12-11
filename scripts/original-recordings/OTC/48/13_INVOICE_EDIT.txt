@@ -1,0 +1,25 @@
+// Original user recording. Run Invoice Edit in the secondary session.
+// Sample order 482507 and option value 9 are recording data, not runtime identifiers.
+import { test, expect } from '@playwright/test';
+
+test('test', async ({ page }) => {
+  await page.locator('#drop_mainmenu').click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('bv');
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Program ID' }).fill('R5542INV');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Version', exact: true }).fill('ODCTST01');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Version', exact: true }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Row:' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Select (Ctrl+Alt+S)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Data Selection' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('a').filter({ hasText: 'Submit' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#LeftOperand4').selectOption('9');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#Comparison4').selectOption('0');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('div').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#RightOperand4').selectOption('Literal');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#LITtf').fill('482507');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#LITtf').press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+});

@@ -5,8 +5,23 @@
   "main": "index.js",
   "scripts": {
     "test": "playwright test -g @workflow",
+    "test:selection": "playwright test -g @selection",
+    "test:load": "playwright test -g @load-process",
+    "test:trailer-seal": "playwright test -g @trailer-seal",
     "login": "playwright test -g @login",
-    "sales": "playwright test -g @sales"
+    "sessions": "playwright test -g @sessions",
+    "sales": "playwright test -g @sales",
+    "typecheck": "tsc --noEmit",
+    "hold-password": "playwright test -g @hold-password",
+    "hold-release": "playwright test -g @hold-release",
+    "print-ack": "playwright test -g @print-ack",
+    "pick-confirm": "playwright test -g @pick-confirm",
+    "confirm-load": "playwright test -g @confirm-load",
+    "freight-update": "playwright test -g @freight-update",
+    "invoice-edit": "playwright test -g @invoice-edit",
+    "print-invoice-domestic": "playwright test -g @print-invoice-domestic",
+    "invoice-reports": "playwright test -g @invoice-reports",
+    "sales-update": "playwright test -g @sales-update"
   },
   "keywords": [],
   "author": "",
@@ -17,6 +32,7 @@
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
     "playwright-bdd": "^9.2.1",
+    "typescript": "^7.0.2",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }
 }

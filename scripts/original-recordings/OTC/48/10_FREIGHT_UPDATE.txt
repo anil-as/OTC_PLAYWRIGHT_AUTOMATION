@@ -1,0 +1,28 @@
+import { test, expect } from '@playwright/test';
+
+// Original recording: 224761 is Ship To from Excel; 851961 is the example load.
+// Active page code substitutes Excel Ship To and the current workflow load.
+test('test', async ({ page }) => {
+  await page.locator('#drop_mainmenu').click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('bv');
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Program ID' }).fill('R4981');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Program ID' }).press('Tab');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Version', exact: true }).fill('ODC0001');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Version', exact: true }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Row:' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Select (Ctrl+Alt+S)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Data Selection' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('a').filter({ hasText: 'Submit' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#Comparison1').selectOption('0');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('cell', { name: 'Blank' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#RightOperand1').selectOption('Literal');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#LITtf').fill('224761');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#LITtf').press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#RightOperand3').selectOption('Literal');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#LITtf').fill('851961');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#LITtf').press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Close (Ctrl+Alt+L)' }).click();
+});

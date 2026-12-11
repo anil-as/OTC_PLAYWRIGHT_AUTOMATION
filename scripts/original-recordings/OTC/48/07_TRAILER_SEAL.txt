@@ -1,0 +1,18 @@
+import { test, expect } from '@playwright/test';
+
+test('test', async ({ page }) => {
+  await page.locator('#drop_mainmenu').click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).click();
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('ControlOrMeta+a');
+  await page.getByRole('textbox', { name: 'Fast Path' }).fill('P5549380 ODC0001');
+  await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Add (Ctrl+Alt+A)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Load Number' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Load Number' }).fill('931474');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Trailer ID' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Trailer ID' }).fill('CALI45A');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('.JSTextfield').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('.JSTextfield').fill('NYG4K');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Cancel (Ctrl+Alt+L)' }).click();
+});

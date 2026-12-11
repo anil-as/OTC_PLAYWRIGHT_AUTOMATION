@@ -1,0 +1,13 @@
+import { test, expect } from '@playwright/test';
+
+test('test', async ({ page }) => {
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByText('On Hand').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('[id="HDR_DIV0_319.4"]').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('[id="HDR_DIV0_319.2"]').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('cell', { name: 'No Attachment S PKG.COMP    . 43.41 22.36 21.05   491181', exact: true }).getByRole('checkbox').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('cell', { name: '22.36', exact: true }).first().click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('cell', { name: '22.36', exact: true }).first().click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('cell', { name: '22.36', exact: true }).first().click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('cell', { name: '43.41', exact: true }).first().click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('cell', { name: '22.36', exact: true }).first().click();
+});

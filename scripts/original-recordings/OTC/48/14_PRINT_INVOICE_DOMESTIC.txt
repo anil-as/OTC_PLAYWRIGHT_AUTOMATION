@@ -1,0 +1,30 @@
+// Original user recording. Prepare in main alongside Invoice Edit; wait for edit acknowledgement before final submission.
+// Sample order 482507 is recording data, not a runtime order number.
+import { test, expect } from '@playwright/test';
+
+test('test', async ({ page }) => {
+  await page.goto('http://erpwebdeva22.oildri.com:83/jde/E1Menu.maf?RENDER_MAFLET=E1Menu&jdeowpBackButtonProtect=PROTECTED');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Program ID' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Program ID' }).fill('R55425653');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Program ID' }).press('Tab');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Version', exact: true }).fill('ODC0001');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('textbox', { name: 'Version', exact: true }).press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Row:' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Select (Ctrl+Alt+S)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('div').filter({ hasText: 'Prompt For Data Selection' }).first().click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Data Selection' }).check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Submit (Ctrl + Shift + U)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#Select3').check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Advanced' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('div').click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('cell', { name: 'Locked Locked' }).nth(1).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('checkbox', { name: 'Locked' }).uncheck();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#Select3').check();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Delete (Ctrl+Alt+D)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#RightOperand3').selectOption('Literal');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#LITtf').fill('482507');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('#LITtf').press('Enter');
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+  await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
+});
