@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { otc48Config } from '../../../config/OTC/48.config';
-import { BatchReport, verifyReportField, type JdeForm } from '../../../common/form';
+import { BatchReport, reportNumbers, verifyReportField, type JdeForm } from '../../../common/form';
 import type { JdeMessageProcessor } from '../../../utils/jdeMessages';
 
 const orderField = /^\s*(?:Document\s*\(Order No,\s*Invoice,\s*etc\.\)|Order Number)(?:\s*\([^)]+\)\s*\(DOCO\)\s*(?:\[BC\])?)?\s*$/i;
@@ -10,8 +10,17 @@ export class PrintInvoiceDomesticPage {
 
   async run(orderNumber: string, beforeSubmit?: () => Promise<void>, close = true) {
     if (!/^\d+$/.test(orderNumber)) throw new Error('Print Invoice Domestic requires the current sales order number.');
-    return { orderNumber, ...await new BatchReport(this.mainPage).run(otc48Config.printInvoiceDomestic, [
-      { row: 3, field: orderField, value: orderNumber },
+    return { orderNumber, ...await this.submit([orderNumber], beforeSubmit, close) };
+  }
+
+  async runMany(orderNumbers: readonly string[], beforeSubmit?: () => Promise<void>, close = true) {
+    const orders = reportNumbers(orderNumbers, 'Print Invoice Domestic');
+    return { orderNumbers: orders, ...await this.submit(orders, beforeSubmit, close) };
+  }
+
+  private async submit(orders: readonly string[], beforeSubmit: (() => Promise<void>) | undefined, close: boolean) {
+    return await new BatchReport(this.mainPage).run(otc48Config.printInvoiceDomestic, [
+      { row: 3, field: orderField, value: orders[0], values: orders.length > 1 ? orders : undefined },
     ], close, {
       selectionSubmit: 'button',
       // The locked third clause has no operand editor until Advanced unlocks it.
@@ -19,7 +28,7 @@ export class PrintInvoiceDomesticPage {
         && await form.frame.locator('#LeftOperand4').isVisible(),
       prepareSelection: (form, messages) => this.removeRecordedDefault(form, messages),
       beforeSubmit,
-    }) };
+    });
   }
 
   private async removeRecordedDefault(form: JdeForm, messages: JdeMessageProcessor) {

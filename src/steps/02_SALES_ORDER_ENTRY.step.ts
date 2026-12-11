@@ -23,7 +23,15 @@ import type { LotPreparationResult } from '../utils/LotPreparation';
 
 const { Given, When, Then } = createBdd();
 // Each scenario owns its data and page object through its isolated Playwright page.
-interface WorkflowState {
+export interface WorkflowState {
+  /** Populated by a multi-case BDD scenario; root live tests use workflows/OTC/48/batch.ts. */
+  reportCases?: WorkflowState[];
+  acknowledgmentBatchResult?: Awaited<ReturnType<PrintAckPage['printAcknowledgments']>>;
+  freightUpdateBatchResults?: Awaited<ReturnType<FreightUpdatePage['runMany']>>;
+  allocationBatchResults?: Awaited<ReturnType<AllocateFreightToRevenueBusinessUnitPage['runMany']>>;
+  printInvoiceBatchResult?: Awaited<ReturnType<PrintInvoiceDomesticPage['runMany']>>;
+  invoiceEditBatchResult?: Awaited<ReturnType<InvoiceEditPage['runMany']>>;
+  salesUpdateBatchResult?: Awaited<ReturnType<SalesUpdatePage['runMany']>>;
   data?: SalesOrderTestData;
   entry?: SalesOrderEntryPage;
   result?: SalesOrderResult;
@@ -64,6 +72,20 @@ export function otc48State(page: Page): WorkflowState {
   }
   return state;
 }
+
+export function selectedReportCases(page: Page): WorkflowState[] {
+  const state = otc48State(page);
+  const cases = state.reportCases ?? [state];
+  if (!cases.length) throw new Error('At least one selected workflow case is required for reporting.');
+  return cases;
+}
+
+Given('multiple selected workflow cases have acknowledged order and load numbers', async ({ page }) => {
+  const cases = selectedReportCases(page);
+  if (cases.length < 2 || cases.some(entry => !entry.data || !entry.result || !entry.loadBuildResult)) {
+    throw new Error('Retain the selected cases and their acknowledged order/load results before batch reporting.');
+  }
+});
 
 function order(page: Page) {
   const state = orders.get(page);

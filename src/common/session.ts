@@ -53,7 +53,7 @@ export class JdeSession {
   }
 }
 
-/** Own an isolated JDE shell for lot hold removal. */
+/** Own an isolated third JDE shell for a temporary workflow task. */
 export class ThirdSession {
   private context?: BrowserContext;
   private shell?: Page;
@@ -81,7 +81,7 @@ export class ThirdSession {
       this.shell = await context.newPage();
       await new JdeSession(this.shell).login('third');
       if (this.closing) throw new Error('Third JDE session closed during startup.');
-      console.info('[Third Session] Logged in and ready for lot hold removal.');
+      console.info('[Third Session] Logged in and ready.');
     } catch (error) {
       await context.close().catch(() => {});
       this.context = undefined;

@@ -1,10 +1,25 @@
 import { createBdd } from 'playwright-bdd';
+import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { PrintAckPage } from '../pages/OTC/48/04_PRINT_ACK';
 import { readPrintAckOrderNumber } from '../utils/excelReader';
-import { otc48State } from './02_SALES_ORDER_ENTRY.step';
+import { otc48State, selectedReportCases } from './02_SALES_ORDER_ENTRY.step';
 
 const { Given, When, Then } = createBdd();
+
+When('I print acknowledgments for all selected orders using List of Values when needed', async ({ page }) => {
+  const orders = selectedReportCases(page).map(entry => {
+    const number = entry.result?.orderNumber || entry.ackOrderNumber;
+    if (!number) throw new Error('Every selected case requires an acknowledged sales order before Print ACK.');
+    return number;
+  });
+  otc48State(page).acknowledgmentBatchResult = await new PrintAckPage(page).printAcknowledgments(orders);
+});
+
+Then('acknowledgment submission covers every selected order', async ({ page }) => {
+  expect(otc48State(page).acknowledgmentBatchResult?.orderNumbers)
+    .toEqual(selectedReportCases(page).map(entry => entry.result?.orderNumber || entry.ackOrderNumber));
+});
 
 function ack(page: Page) {
   const process = otc48State(page).ack;

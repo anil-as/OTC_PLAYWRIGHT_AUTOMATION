@@ -113,6 +113,8 @@ export class LotPreparation {
     const results: LotPreparationResult[] = [];
     const knownLots = new Set<string>();
     const requirements = lotRequirements(data);
+    console.info(`[Lot Preparation] Combined demand for ${'details' in data ? 1 : data.length} selected test case(s); ${requirements.length} unique item/branch/lot/location/UOM requirement(s). One availability pass follows.`);
+    console.table(requirements);
     const initial = await this.inventory.readOnHand(requirements);
     if (initial.length !== requirements.length) throw new Error('Incomplete initial On Hand results; no inventory adjustments submitted.');
     const additions: InventoryAddition[] = [];
@@ -133,6 +135,12 @@ export class LotPreparation {
       if (created || before.lotStatusCode.trim()) heldLots.set(lotKey, requirement);
       results.push({ ...requirement, created, holdRemoved: false, lotStatusCode: before.lotStatusCode.trim(), quantityAdded: shortfall, onHandQuantity: onHand });
     }
+    console.info('[Lot Preparation] Initial On Hand compared with total demand. Add only the shortfall; preparation results are not a fresh stock measurement.');
+    console.table(results.map(result => ({
+      itemNumber: result.itemNumber, branchPlant: result.branchPlant, lotNumber: result.lotNumber,
+      location: result.location, unitOfMeasure: result.unitOfMeasure,
+      totalRequired: result.quantityRequired, initialOnHand: result.onHandQuantity, quantityToAdd: result.quantityAdded,
+    })));
     // Finish the full stock inquiry before switching to adjustments. Never retry
     // a batch after an uncertain save: earlier entries may already be committed.
     // Sufficient On Hand alone does not make a held lot ready for sales entry.

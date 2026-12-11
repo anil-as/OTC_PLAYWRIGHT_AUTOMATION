@@ -246,10 +246,56 @@ export interface BatchCriterion {
   row: number | readonly number[];
   field: RegExp | string;
   value: string;
+  /** Multiple document/load numbers use the recorded List of Values literal dialog. */
+  values?: readonly string[];
   /** Select the field by its table/alias label, since JDE reuses option values. */
   selectField?: boolean;
   comparison?: string;
   literalButton?: boolean;
+}
+
+export function reportNumbers(values: readonly string[], description: string): string[] {
+  const numbers = values.map(value => value.trim());
+  if (!numbers.length || numbers.some(value => !/^\d+$/.test(value))
+    || new Set(numbers.map(value => value.replace(/^0+(?=\d)/, ''))).size !== numbers.length) {
+    throw new Error(`${description} requires nonblank, unique numeric identifiers.`);
+  }
+  return numbers;
+}
+
+/** Client-side literal editing only; never replay a report submission to recover this dialog. */
+export async function setLiteralList(form: JdeForm, messages: JdeMessageProcessor, values: readonly string[], context: string) {
+  const numbers = reportNumbers(values, context);
+  const range = form.frame.getByRole('tab', { name: 'Range of Values', exact: true });
+  const list = form.frame.getByRole('tab', { name: 'List of Values', exact: true });
+  await messages.actionAndContinue(() => form.act(() => range.click()), () => list.isVisible(), `${context}: select Range of Values`);
+  const input = form.frame.locator('#LITtfList');
+  await messages.actionAndContinue(() => form.act(() => list.click()), () => input.isVisible(), `${context}: select List of Values`);
+  const readValues = () => form.frame.locator('[id^="LIT"]').filter({ visible: true }).evaluateAll(elements => {
+    const values: string[] = [];
+    for (const element of elements) {
+      if (element instanceof HTMLSelectElement) {
+        for (const option of element.options) {
+          const text = (option.textContent || '').trim();
+          if (/^\d+$/.test(text)) values.push(text);
+        }
+      } else if (element instanceof HTMLTextAreaElement) {
+        values.push(...element.value.split(/[\s,;]+/).filter(value => /^\d+$/.test(value)));
+      }
+    }
+    return values;
+  });
+  if ((await readValues()).length) throw new Error(`${context}: List of Values contains existing entries; stopped rather than including unrequested records.`);
+  const added: string[] = [];
+  for (const number of numbers) {
+    await form.act(() => input.fill(number));
+    await expect(input).toHaveValue(number);
+    added.push(number);
+    await messages.actionAndContinue(() => form.clickButton('Add (Ctrl+Alt+A)'), async () =>
+      JSON.stringify(await readValues()) === JSON.stringify(added), `${context}: add ${number}`);
+    await expect.poll(readValues, { message: `${context}: verify only the requested list entries` }).toEqual(added);
+  }
+  await messages.actionAndContinue(() => form.clickButton('OK (Ctrl+Alt+O)'), () => input.isHidden(), `${context}: save List of Values`);
 }
 
 /** One report submission, with explicit literal and output-form destinations. */
@@ -271,6 +317,7 @@ export class BatchReport {
     })) {
       throw new Error('A batch report requires its version and identified data-selection criteria.');
     }
+    for (const criterion of criteria) if (criterion.values) reportNumbers(criterion.values, 'Report List of Values');
     const programField = this.form.frame.getByRole('textbox', { name: 'Program ID', exact: true });
     await this.form.waitForIdle();
     await this.messages.abortOnErrors(`open ${config.program} batch versions`);
@@ -430,8 +477,22 @@ export class BatchReport {
     await expect(comparison, 'Require equality for each scoped report criterion').toHaveValue('0');
     const operand = this.form.frame.locator(`#RightOperand${criterion.row}`);
     const literal = this.form.frame.locator('#LITtf');
+    const multiple = criterion.values !== undefined && criterion.values.length > 1;
     await this.messages.actionAndContinue(() => this.form.act(() => operand.selectOption('Literal')),
-      () => literal.isVisible(), `open report criterion ${criterion.row} literal`);
+      () => multiple ? this.form.frame.getByRole('tab', { name: 'List of Values', exact: true }).isVisible()
+        : literal.isVisible(), `open report criterion ${criterion.row} literal`);
+    if (multiple && criterion.values) {
+      await setLiteralList(this.form, this.messages, criterion.values, `report criterion ${criterion.row}`);
+      await expect.poll(async () => {
+        const selected = await operand.locator('option:checked').evaluateAll(options => options.map(option => ({
+          text: option.textContent || '', value: (option as HTMLOptionElement).value,
+        })));
+        return selected.length === 1 && (/\blist\b/i.test(selected[0].text)
+          || [selected[0].text, selected[0].value].some(value =>
+            JSON.stringify(value.match(/\d+/g)) === JSON.stringify(criterion.values)));
+      }, { message: 'Verify the saved operand represents the requested List of Values' }).toBe(true);
+      return;
+    }
     // Blank F4981 flags and original type are valid literals, distinct from missing cells.
     const literalValue = criterion.value === '' ? ' ' : criterion.value;
     await this.form.act(() => literal.fill(literalValue));

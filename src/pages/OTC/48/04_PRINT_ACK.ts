@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { otc48Config } from '../../../config/OTC/48.config';
-import { JdeForm } from '../../../common/form';
+import { BatchReport, JdeForm, reportNumbers } from '../../../common/form';
 import { printAckLocators } from '../../../common/locators';
 import { FastpathPage } from '../../../utils/Fastpath';
 import { LoadingPage } from '../../../utils/Loading';
@@ -35,6 +35,14 @@ export class PrintAckPage {
     const result = await this.submit();
     await this.close();
     return result;
+  }
+
+  async printAcknowledgments(orderNumbers: readonly string[]) {
+    const orders = reportNumbers(orderNumbers, 'Print ACK');
+    if (orders.length === 1) return { orderNumbers: orders, ...await this.printAcknowledgment(orders[0]) };
+    return { orderNumbers: orders, ...await new BatchReport(this.page).run(otc48Config.printAck, [
+      { row: 1, field: /Document.*\(DOCO\)/i, value: orders[0], values: orders, comparison: '0' },
+    ]) };
   }
 
   async open() {

@@ -146,10 +146,11 @@ for (const failure of [false, true]) {
     const preference = UpdatePreferenceOnBillableFreightPage.prototype.run;
     const events: string[] = [];
     try {
-      AllocateFreightToRevenueBusinessUnitPage.prototype.run = async (input, close) => {
+      AllocateFreightToRevenueBusinessUnitPage.prototype.run = async (input, close, orders) => {
         expect(close).toBe(false);
-        events.push(`allocate${input.orderNumber}`);
-        if (failure && input.orderNumber === '2') throw new Error('allocation uncertain');
+        expect(orders).toEqual(['1', '2']);
+        events.push(`allocate${orders!.join(',')}`);
+        if (failure) throw new Error('allocation uncertain');
         return { input, program: 'R554982A', version: 'ODC0002', submissionAcknowledged: true };
       };
       UpdatePreferenceOnBillableFreightPage.prototype.run = async (orderNumber, close) => {
@@ -160,7 +161,7 @@ for (const failure of [false, true]) {
       const pending = runFreightReportBatch(page, secondary, ['1', '2'].map(orderNumber => ({ orderNumber, bp: '', of: '', originalOrderType: '' })));
       if (failure) await expect(pending).rejects.toThrow('allocation uncertain');
       else await pending;
-      expect(events).toEqual(failure ? ['allocate1', 'allocate2'] : ['allocate1', 'allocate2', 'preference1', 'preference2']);
+      expect(events).toEqual(failure ? ['allocate1,2'] : ['allocate1,2', 'preference1', 'preference2']);
     } finally {
       AllocateFreightToRevenueBusinessUnitPage.prototype.run = allocation;
       UpdatePreferenceOnBillableFreightPage.prototype.run = preference;
@@ -171,30 +172,32 @@ for (const failure of [false, true]) {
   test(`invoice batch gates printing on every edit and closes secondary on last edit: failure=${failure}`, async ({ page, browser }) => {
     const context = await browser.newContext();
     const secondary = await context.newPage();
-    const edit = InvoiceEditPage.prototype.run;
-    const printing = PrintInvoiceDomesticPage.prototype.run;
+    const edit = InvoiceEditPage.prototype.runMany;
+    const printing = PrintInvoiceDomesticPage.prototype.runMany;
     const events: string[] = [];
     try {
-      InvoiceEditPage.prototype.run = async (orderNumber, close) => {
-        expect(close).toBe(orderNumber === '2');
-        events.push(`edit${orderNumber}`);
+      InvoiceEditPage.prototype.runMany = async (orderNumbers, close = true) => {
+        expect(close).toBe(true);
+        expect(orderNumbers).toEqual(['1', '2']);
+        events.push(`edit${orderNumbers.join(',')}`);
         await Promise.resolve();
-        if (failure && orderNumber === '2') throw new Error('edit uncertain');
-        return { orderNumber, program: 'R5542INV', version: 'ODCTST01', submissionAcknowledged: true };
+        if (failure) throw new Error('edit uncertain');
+        events.push('edit-closed');
+        return { orderNumbers: [...orderNumbers], program: 'R5542INV', version: 'ODCTST01', submissionAcknowledged: true };
       };
-      PrintInvoiceDomesticPage.prototype.run = async (orderNumber, beforeSubmit, close) => {
+      PrintInvoiceDomesticPage.prototype.runMany = async (orderNumbers, beforeSubmit, close) => {
         expect(close).toBe(false);
         await beforeSubmit!();
-        events.push(`print${orderNumber}`);
-        return { orderNumber, program: 'R55425653', version: 'ODC0001', submissionAcknowledged: true };
+        events.push(`print${orderNumbers.join(',')}`);
+        return { orderNumbers: [...orderNumbers], program: 'R55425653', version: 'ODC0001', submissionAcknowledged: true };
       };
       const pending = runInvoiceReportBatch(page, secondary, ['1', '2']);
       if (failure) await expect(pending).rejects.toThrow('edit uncertain');
       else await pending;
-      expect(events).toEqual(failure ? ['edit1', 'edit2'] : ['edit1', 'edit2', 'print1', 'print2']);
+      expect(events).toEqual(failure ? ['edit1,2'] : ['edit1,2', 'edit-closed', 'print1,2']);
     } finally {
-      InvoiceEditPage.prototype.run = edit;
-      PrintInvoiceDomesticPage.prototype.run = printing;
+      InvoiceEditPage.prototype.runMany = edit;
+      PrintInvoiceDomesticPage.prototype.runMany = printing;
       await context.close();
     }
   });

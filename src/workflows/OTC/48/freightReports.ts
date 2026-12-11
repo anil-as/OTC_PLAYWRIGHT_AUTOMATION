@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { reportNumbers } from '../../../common/form';
 import { AllocateFreightToRevenueBusinessUnitPage, type FreightReportInputs } from '../../../pages/OTC/48/11_ALLOCATE_FREIGHT_TO_REVENUE_BUSINESS_UNIT';
 import { UpdatePreferenceOnBillableFreightPage } from '../../../pages/OTC/48/12_UPDATE_PREFERENCE_ON_BILLABLE_FREIGHT';
 import { InvoiceEditPage } from '../../../pages/OTC/48/13_INVOICE_EDIT';
@@ -15,9 +16,13 @@ type ReportStep = <T>(name: string, action: () => Promise<T>) => Promise<T>;
 export async function runFreightReportBatch(mainPage: Page, secondaryPage: Page, inputs: readonly FreightReportInputs[],
   step: ReportStep = async (_name, action) => action()) {
   if (mainPage.context() === secondaryPage.context()) throw new Error('Freight reports require isolated main and secondary sessions.');
-  const allocation = [];
+  reportNumbers(inputs.map(input => input.orderNumber), 'Freight report batch');
+  const allocation = inputs.length > 1
+    ? await step('11 - Allocate freight using order lists grouped by F4981 flags/type', () =>
+      new AllocateFreightToRevenueBusinessUnitPage(mainPage).runMany(inputs, false))
+    : [];
   const preference = [];
-  for (const input of inputs) allocation.push(await step(`11 - Allocate freight / order ${input.orderNumber}`, () =>
+  if (inputs.length === 1) for (const input of inputs) allocation.push(await step(`11 - Allocate freight / order ${input.orderNumber}`, () =>
     new AllocateFreightToRevenueBusinessUnitPage(mainPage).run(input, false)));
   for (const input of inputs) preference.push(await step(`12 - Update preference / order ${input.orderNumber}`, () =>
     new UpdatePreferenceOnBillableFreightPage(secondaryPage).run(input.orderNumber, false)));
@@ -28,19 +33,25 @@ export async function runFreightReportBatch(mainPage: Page, secondaryPage: Page,
 export async function runInvoiceReportBatch(mainPage: Page, secondaryPage: Page, orders: readonly string[],
   step: ReportStep = async (_name, action) => action()) {
   if (mainPage.context() === secondaryPage.context()) throw new Error('Invoice reports require isolated main and secondary sessions.');
+  reportNumbers(orders, 'Invoice report batch');
   const edit = (async () => {
+    if (orders.length > 1) return [await step('13 - Invoice Edit using List of Values (secondary session)', () =>
+      new InvoiceEditPage(secondaryPage).runMany(orders))];
     const results = [];
     for (let index = 0; index < orders.length; index++) results.push(await step(`13 - Invoice Edit / order ${orders[index]}`, () =>
       new InvoiceEditPage(secondaryPage).run(orders[index], index === orders.length - 1)));
     return results;
   })().then(value => ({ ok: true as const, value }), error => ({ ok: false as const, error }));
   const printing = (async () => {
+    const beforeSubmit = async () => {
+      const outcome = await edit;
+      if (!outcome.ok) throw outcome.error;
+    };
+    if (orders.length > 1) return [await step('14 - Print Invoice Domestic using List of Values', () =>
+      new PrintInvoiceDomesticPage(mainPage).runMany(orders, beforeSubmit, false))];
     const results = [];
     for (const order of orders) results.push(await step(`14 - Print Invoice Domestic / order ${order}`, () =>
-      new PrintInvoiceDomesticPage(mainPage).run(order, async () => {
-        const outcome = await edit;
-        if (!outcome.ok) throw outcome.error;
-      }, false)));
+      new PrintInvoiceDomesticPage(mainPage).run(order, beforeSubmit, false)));
     return results;
   })();
   const [edited, printed] = await Promise.allSettled([edit, printing] as const);

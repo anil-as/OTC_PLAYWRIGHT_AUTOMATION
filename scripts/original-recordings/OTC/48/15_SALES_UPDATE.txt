@@ -30,3 +30,16 @@ test('test', async ({ page }) => {
   await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
   await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'Close (Ctrl+Alt+L)' }).click();
 });
+
+// Multi-case List of Values alternative, supplied by the user.
+// Use runtime order numbers (load numbers for R4981), never the recording samples.
+// R4981 groups by Ship To; R554982A groups by identical BP/OF/Original Order Type.
+// One selected case keeps the original single-literal path.
+await form.getByRole('tab', { name: 'Range of Values', exact: true }).click();
+await form.getByRole('tab', { name: 'List of Values', exact: true }).click();
+for (const number of currentNumbers) {
+  await form.locator('#LITtfList').fill(number);
+  await form.getByRole('button', { name: 'Add (Ctrl+Alt+A)', exact: true }).click();
+}
+await form.getByRole('button', { name: 'OK (Ctrl+Alt+O)', exact: true }).click();
+// Resume this process's existing output forms with shared destination/warning/error checks.

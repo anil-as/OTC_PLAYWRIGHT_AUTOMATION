@@ -1,24 +1,43 @@
 import { expect, type Page } from '@playwright/test';
 import { otc48Config } from '../../../config/OTC/48.config';
-import { BatchReport, JdePopupForm } from '../../../common/form';
+import { BatchReport, JdePopupForm, reportNumbers } from '../../../common/form';
 import { FastpathPage } from '../../../utils/Fastpath';
 
 /** Use the attachment's criterion rows; field labels guard personalized versions. */
 export class AllocateFreightToRevenueBusinessUnitPage {
   constructor(private readonly mainPage: Page) {}
 
-  async run(input: FreightReportInputs, close = true) {
+  async run(input: FreightReportInputs, close = true, orderNumbers?: readonly string[]) {
     if (!/^\d+$/.test(input.orderNumber) || [input.originalOrderType, input.bp, input.of].some(value => typeof value !== 'string')) {
       throw new Error('Read all F4981 report inputs before submitting the freight reports.');
     }
+    if (orderNumbers) reportNumbers(orderNumbers, 'Freight allocation orders');
     const reports = new BatchReport(this.mainPage);
-    return { input, ...await reports.run(otc48Config.allocateFreight, [
+    return { input, ...(orderNumbers ? { orderNumbers } : {}), ...await reports.run(otc48Config.allocateFreight, [
       // F4981's short grid headings differ from Batch Versions' data dictionary labels.
       { row: [1, 2, 3], field: /\(F4981\)\s*\(BLPB\)/i, value: input.bp, literalButton: true },
       { row: [1, 2, 3], field: /\(F4981\)\s*\(OVFH\)/i, value: input.of, literalButton: true },
       { row: [1, 2, 3], field: /\(F4981\)\s*\(ODCT\)/i, value: input.originalOrderType, literalButton: true },
-      { row: 4, field: /\(F4981\)\s*\(DOCO\)/i, value: input.orderNumber, selectField: true, comparison: '0' },
+      { row: 4, field: /\(F4981\)\s*\(DOCO\)/i, value: input.orderNumber, values: orderNumbers, selectField: true, comparison: '0' },
     ], close) };
+  }
+
+  async runMany(inputs: readonly FreightReportInputs[], close = true) {
+    reportNumbers(inputs.map(input => input.orderNumber), 'Freight allocation orders');
+    if (inputs.some(input => [input.bp, input.of, input.originalOrderType].some(value => typeof value !== 'string'))) {
+      throw new Error('Read all F4981 flags and original types before allocating freight.');
+    }
+    const groups = new Map<string, FreightReportInputs[]>();
+    for (const input of inputs) {
+      const key = JSON.stringify([input.bp, input.of, input.originalOrderType]);
+      groups.set(key, [...(groups.get(key) || []), input]);
+    }
+    const results = [];
+    for (const [index, group] of [...groups.values()].entries()) {
+      results.push(await this.run(group[0], close && index === groups.size - 1,
+        group.length > 1 ? group.map(input => input.orderNumber) : undefined));
+    }
+    return results;
   }
 }
 

@@ -27,6 +27,7 @@ export async function runWorkflowBatch(page: Page, inputs: ReturnType<typeof rea
     load: undefined as Awaited<ReturnType<LoadBuildPage['build']>> | undefined }));
   const holds = new HoldProcess(page);
   let failed = false;
+  let releaseQueue: Promise<{ error?: unknown }> = Promise.resolve({});
   const stage = async (name: string, action: (entry: typeof cases[number]) => Promise<unknown>) =>
     step(name, () => runCaseStage(cases, async entry => {
       await step(`TestNo ${entry.data.testNo}`, async () => {
@@ -36,17 +37,49 @@ export async function runWorkflowBatch(page: Page, inputs: ReturnType<typeof rea
     }));
   try {
     await step('01 - Prepare shared isolated sessions and aggregate lot demand', () => holds.start(cases.map(c => c.data), true));
+    let salesData = cases[0].data;
+    const sales = new SalesOrderEntryPage(page,
+      async code => holds.queuePasswordLookup(code, salesData.header.branchPlant),
+      requirement => holds.waitForLot(requirement), () => holds.waitForPreparation());
     await stage('02 - Sales Order Entry', async entry => {
-      entry.order = await new SalesOrderEntryPage(page,
-        async code => holds.queuePasswordLookup(code, entry.data.header.branchPlant),
-        requirement => holds.waitForLot(requirement), () => holds.waitForPreparation()).enterSalesOrder(entry.data);
+      salesData = entry.data;
+      entry.order = await sales.enterSalesOrder(entry.data, entry === cases[cases.length - 1]);
+      if (cases.length > 1) {
+        const order = entry.order;
+        const branch = entry.data.header.branchPlant;
+        releaseQueue = releaseQueue.then(async previous => {
+          if (previous.error !== undefined) return previous;
+          try {
+            await holds.releaseInThirdSession(order, branch);
+            holds.verifyReleased(order);
+            return {};
+          } catch (error) {
+            console.error(`[Hold Release] Background release failed for order ${order.orderNumber}.`, error);
+            return { error };
+          }
+        });
+      }
       return entry.order;
     });
-    await stage('03 - Release captured order holds', async entry => {
-      await holds.release(entry.order!, entry.data.header.branchPlant);
-      holds.verifyReleased(entry.order!);
-    });
-    await stage('04 - Print sales order acknowledgment', entry => new PrintAckPage(page).printAcknowledgment(entry.order!.orderNumber));
+    if (cases.length > 1) {
+      await step('03 - Wait for background order hold releases', async () => {
+        const result = await releaseQueue;
+        if (result.error !== undefined) throw result.error;
+        for (const entry of cases) holds.verifyReleased(entry.order!);
+        await holds.closeReleaseSession();
+      });
+    } else {
+      await stage('03 - Release captured order holds', async entry => {
+        await holds.release(entry.order!, entry.data.header.branchPlant);
+        holds.verifyReleased(entry.order!);
+      });
+    }
+    if (cases.length > 1) {
+      await step('04 - Print acknowledgments using List of Values', async () => attach('04-print-acknowledgments',
+        await new PrintAckPage(page).printAcknowledgments(cases.map(entry => entry.order!.orderNumber))));
+    } else {
+      await stage('04 - Print sales order acknowledgment', entry => new PrintAckPage(page).printAcknowledgment(entry.order!.orderNumber));
+    }
     await stage('05 - Build load', async entry => {
       entry.load = await new LoadBuildPage(page).build(entry.order!.orderNumber, entry.data.loadBuild);
       return entry.load;
@@ -55,9 +88,16 @@ export async function runWorkflowBatch(page: Page, inputs: ReturnType<typeof rea
     await stage('07 - Trailer and seal', entry => new TrailerSealPage(page).add(entry.load!.loadNumber, entry.trailerSeal));
     await stage('08 - Pick Confirm', entry => new PickConfirmPage(page).confirm(entry.order!.orderNumber));
     await stage('09 - Confirm Load', entry => new ConfirmLoadPage(page).confirm(entry.load!.loadNumber));
-    await stage('10 - Freight Update', entry => new FreightUpdatePage(page).run({
-      shipTo: entry.data.header.shipTo, loadNumber: entry.load!.loadNumber,
-    }, false));
+    if (cases.length > 1) {
+      await step('10 - Freight Update using load lists grouped by Ship To', async () => attach('10-freight-update',
+        await new FreightUpdatePage(page).runMany(cases.map(entry => ({
+          shipTo: entry.data.header.shipTo, loadNumber: entry.load!.loadNumber,
+        })), false)));
+    } else {
+      await stage('10 - Freight Update', entry => new FreightUpdatePage(page).run({
+        shipTo: entry.data.header.shipTo, loadNumber: entry.load!.loadNumber,
+      }, false));
+    }
     const secondary = await holds.secondaryPageForReports();
     const freightInputs: FreightReportInputs[] = [];
     const lookup = new FreightReportInputsPage(secondary);
@@ -70,7 +110,10 @@ export async function runWorkflowBatch(page: Page, inputs: ReturnType<typeof rea
     }
     await attach('11-12-freight-reports', await runFreightReportBatch(page, secondary, freightInputs, step));
     await attach('13-14-invoice-reports', await runInvoiceReportBatch(page, secondary, cases.map(c => c.order!.orderNumber), step));
-    await step('15 - Sales Update', () => runCaseStage(cases, async (entry, index) => {
+    if (cases.length > 1) {
+      await step('15 - Sales Update using List of Values', async () => attach('15-sales-update',
+        await new SalesUpdatePage(page).runMany(cases.map(entry => entry.order!.orderNumber))));
+    } else await step('15 - Sales Update', () => runCaseStage(cases, async (entry, index) => {
       await step(`TestNo ${entry.data.testNo}`, async () => attach(`${entry.data.testNo}-sales-update`,
         await new SalesUpdatePage(page).run(entry.order!.orderNumber, index === cases.length - 1)));
     }));
@@ -80,10 +123,25 @@ export async function runWorkflowBatch(page: Page, inputs: ReturnType<typeof rea
     failed = true;
     throw error;
   } finally {
-    try { await holds.close(); }
-    catch (error) {
-      if (!failed) throw error;
-      console.error('[Workflow Batch] Session cleanup also failed after the workflow error.', error);
+    // Never close a session while an already-started hold submission is pending.
+    const releaseResult = await releaseQueue;
+    if (failed && releaseResult.error !== undefined) console.error('[Workflow Batch] Background hold release also failed.', releaseResult.error);
+    const summary = cases.map(entry => ({
+      testNo: entry.data.testNo,
+      orderNumber: entry.order?.orderNumber ?? '',
+      loadNumber: entry.load?.loadNumber ?? '',
+    }));
+    console.info('[Workflow] Created order/load mapping. Blank numbers were not captured; this table does not verify final order or load status.');
+    console.table(summary);
+    // Preserve mappings even on failure, and always attempt session cleanup if attachment creation fails.
+    const results = await Promise.allSettled([
+      attach('workflow-order-load-summary', summary),
+      holds.close(),
+    ]);
+    const failures = results.filter(result => result.status === 'rejected');
+    if (failures.length) {
+      if (!failed) throw new AggregateError(failures.map(result => result.reason), 'Workflow summary or session cleanup failed.');
+      for (const failure of failures) console.error('[Workflow Batch] Summary or cleanup also failed after the workflow error.', failure.reason);
     }
   }
 }

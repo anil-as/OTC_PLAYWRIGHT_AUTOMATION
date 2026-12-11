@@ -12,6 +12,36 @@ function data(): SalesOrderTestData {
   };
 }
 
+for (const existingStock of [false, true]) {
+  test(`prepares total demand for eight orders in one inquiry pass and one adjustment batch: existing=${existingStock}`, async () => {
+    const orders = Array.from({ length: 8 }, (_, index) => {
+      const order = data();
+      order.testNo = String(index + 1);
+      const lines = index === 0 ? [['100', '50'], ['101', '25'], ['102', '10']]
+        : index === 1 ? [['100', '50'], ['101', '25']] : [['101', '25']];
+      order.details = lines.map(([lotNumber, quantityOrdered], line) => ({ ...order.details[0], lineNo: line + 1, lotNumber, quantityOrdered }));
+      return order;
+    });
+    const calls: string[] = [];
+    const results = await new LotPreparation({
+      async readOnHand(requirements) {
+        calls.push('read');
+        expect(requirements.map(r => [r.lotNumber, r.quantityRequired])).toEqual([['100', '100'], ['101', '200'], ['102', '10']]);
+        return requirements.map((_, index) => ({ lotExists: true, locationExists: true, lotStatusCode: '',
+          onHandQuantity: existingStock ? ['40', '125', '15'][index] : '0' }));
+      },
+      async addQuantities(additions) {
+        calls.push('adjust');
+        expect(additions.map(a => [a.requirement.lotNumber, a.quantity])).toEqual(existingStock
+          ? [['100', '60'], ['101', '75']] : [['100', '100'], ['101', '200'], ['102', '10']]);
+      },
+      async removeLotHolds() { throw new Error('Existing unheld lots need no hold removal.'); },
+    }).prepare(orders);
+    expect(calls).toEqual(['read', 'adjust']);
+    expect(results.map(r => r.onHandQuantity)).toEqual(['100', '200', existingStock ? '15' : '10']);
+  });
+}
+
 test('aggregates repeated lines and respects formatted location segments', () => {
   const input = data(); input.details[1].location = 'PKG.COMP';
   expect(lotRequirements(input)).toHaveLength(1);

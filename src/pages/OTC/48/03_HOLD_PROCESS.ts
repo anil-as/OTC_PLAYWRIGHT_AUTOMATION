@@ -112,10 +112,11 @@ class HoldPasswordPage {
   }
 }
 
-/** P43070 releases the created order in the original main browser session. */
-class HoldReleasePage {
+/** P43070 releases the created order in its assigned browser session. */
+export class HoldReleasePage {
   private readonly form: JdeForm;
   private readonly messages: JdeMessageProcessor;
+  private applicationOpen = false;
 
   constructor(private readonly page: Page) {
     this.form = new JdeForm(page);
@@ -140,12 +141,15 @@ class HoldReleasePage {
       .scrollToColumn(holdReleaseLocators.holdCodeColumn);
   }
 
-  async release(orderNumber: string, holdCode: string, password: string) {
+  async release(orderNumber: string, holdCode: string, password: string, closeAfter = true) {
     if (!orderNumber.trim() || !holdCode.trim() || !password) {
       throw new Error('Order number, hold code and its retrieved password are required for release.');
     }
     const { application, version } = otc48Config.holdProcess.orderRelease;
-    await new FastpathPage(this.page).navigateTo(`${application} ${version}`, this.orderFilter());
+    if (!this.applicationOpen) {
+      await new FastpathPage(this.page).navigateTo(`${application} ${version}`, this.orderFilter());
+      this.applicationOpen = true;
+    }
     await this.findOrder(orderNumber);
     const row = this.heldRow(orderNumber, holdCode);
     await expect(row, `Wait for one held row for order ${orderNumber}, hold ${holdCode}`)
@@ -164,8 +168,14 @@ class HoldReleasePage {
     await expect(this.heldRow(orderNumber, holdCode), 'Released hold must no longer appear in the held-order inquiry')
       .toHaveCount(0);
     console.info(`[Hold Release] Released hold ${holdCode} on order ${orderNumber}.`);
+    if (closeAfter) await this.close();
+  }
+
+  async close() {
+    if (!this.applicationOpen) return;
     await this.form.closeApplication(this.orderFilter());
-    console.info('[Main Session] Hold-release application closed using Close.');
+    this.applicationOpen = false;
+    console.info('[Hold Release] Hold-release application closed using Close.');
   }
 }
 
@@ -177,6 +187,9 @@ export class HoldProcess {
   private passwordPreparation?: Promise<{ error?: unknown }>;
   private secondaryContext?: BrowserContext;
   private thirdSession?: ThirdSession;
+  private releaseSession?: ThirdSession;
+  private releaseStartup?: Promise<void>;
+  private releasePage?: HoldReleasePage;
   private passwordPage?: HoldPasswordPage;
   private readonly passwords = new Map<string, string>();
   private readonly released = new Set<string>();
@@ -403,6 +416,42 @@ export class HoldProcess {
     if (!order.holdCodes.length) console.info(`[Hold Release] Order ${order.orderNumber}: no populated Hold Code was found during order entry; release skipped.`);
   }
 
+  /** Release a completed order while the main session enters the next one. */
+  async releaseInThirdSession(order: Pick<SalesOrderResult, 'orderNumber' | 'holdCodes'>, branchPlant: string) {
+    const codes = [...new Set(order.holdCodes)];
+    if (!codes.length) {
+      console.info(`[Hold Release] Order ${order.orderNumber}: no populated Hold Code; release skipped.`);
+      return;
+    }
+    // Lot preparation owns the temporary third session until its work and cleanup
+    // finish. Start a separate release session only afterwards.
+    await this.waitForPreparation();
+    for (const code of codes) await this.lookupPassword(code, branchPlant);
+    if (this.closing) throw new Error('Workflow sessions closed before order hold release.');
+    if (!this.releaseStartup) {
+      const browser = this.mainPage.context().browser();
+      if (!browser) throw new Error('A browser is required for the order hold release session.');
+      this.releaseSession = new ThirdSession();
+      this.releaseStartup = this.releaseSession.start(browser);
+    }
+    await this.releaseStartup;
+    this.releasePage ??= new HoldReleasePage(this.releaseSession!.getPage());
+    for (const code of codes) {
+      const password = this.passwords.get(JSON.stringify([branchPlant, code]));
+      if (password === undefined) throw new Error(`No password was retrieved for hold ${code} in branch ${branchPlant}.`);
+      await this.releasePage.release(order.orderNumber, code, password, false);
+      this.released.add(JSON.stringify([order.orderNumber, code]));
+    }
+  }
+
+  async closeReleaseSession() {
+    await this.releasePage?.close();
+    await this.releaseSession?.close();
+    this.releasePage = undefined;
+    this.releaseSession = undefined;
+    this.releaseStartup = undefined;
+  }
+
   verifyReleased(order: Pick<SalesOrderResult, 'orderNumber' | 'holdCodes'>) {
     for (const code of order.holdCodes) {
       if (!this.released.has(JSON.stringify([order.orderNumber, code]))) {
@@ -417,6 +466,7 @@ export class HoldProcess {
       const closed = await Promise.allSettled([
         this.secondaryContext?.close(),
         this.thirdSession?.close(),
+        this.releaseSession?.close(),
       ]);
       const failure = closed.find(result => result.status === 'rejected');
       if (failure?.status === 'rejected') throw failure.reason;
@@ -426,11 +476,15 @@ export class HoldProcess {
       await this.thirdPreparation;
       await this.passwordPreparation;
       await this.passwordQueue;
+      await this.releaseStartup?.catch(() => {});
       this.preparation = undefined;
       this.thirdPreparation = undefined;
       this.passwordPreparation = undefined;
       this.secondaryContext = undefined;
       this.thirdSession = undefined;
+      this.releaseSession = undefined;
+      this.releasePage = undefined;
+      this.releaseStartup = undefined;
       this.passwordPage = undefined;
       this.passwords.clear();
       this.released.clear();

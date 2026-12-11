@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { otc48Config } from '../../../config/OTC/48.config';
-import { BatchReport, verifyReportField, type JdeForm } from '../../../common/form';
+import { BatchReport, reportNumbers, verifyReportField, type JdeForm } from '../../../common/form';
 import type { JdeMessageProcessor } from '../../../utils/jdeMessages';
 
 const orderField = /^\s*(?:Document\s*\(Order No,\s*Invoice,\s*etc\.\)|Order Number)(?:\s*\([^)]+\)\s*\(DOCO\)\s*(?:\[BC\])?)?\s*$/i;
@@ -10,15 +10,24 @@ export class SalesUpdatePage {
 
   async run(orderNumber: string, closeAfter = true) {
     if (!/^\d+$/.test(orderNumber)) throw new Error('Sales Update requires the current sales order number.');
-    return { orderNumber, ...await new BatchReport(this.mainPage).run(otc48Config.salesUpdate, [
-      { row: 4, field: orderField, value: orderNumber },
+    return { orderNumber, ...await this.submit([orderNumber], closeAfter) };
+  }
+
+  async runMany(orderNumbers: readonly string[], closeAfter = true) {
+    const orders = reportNumbers(orderNumbers, 'Sales Update');
+    return { orderNumbers: orders, ...await this.submit(orders, closeAfter) };
+  }
+
+  private async submit(orders: readonly string[], closeAfter: boolean) {
+    return await new BatchReport(this.mainPage).run(otc48Config.salesUpdate, [
+      { row: 4, field: orderField, value: orders[0], values: orders.length > 1 ? orders : undefined },
     ], closeAfter, {
       submitSelection: form => form.act(() => form.frame.locator('#C0_30HeaderMenu > tbody > tr > td:nth-child(2)').click()),
       selectionReady: async form => await form.frame.locator('#Select4').isVisible()
         && await form.frame.locator('#Select5').isVisible() && await form.frame.locator('#LeftOperand6').isVisible(),
       prepareSelection: (form, messages) => this.removeRecordedDefaults(form, messages),
       maxOutputForms: otc48Config.salesUpdate.maxOutputForms,
-    }) };
+    });
   }
 
   private async removeRecordedDefaults(form: JdeForm, messages: JdeMessageProcessor) {

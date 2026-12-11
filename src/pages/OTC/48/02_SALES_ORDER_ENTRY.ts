@@ -27,6 +27,8 @@ export class SalesOrderEntryPage {
   private orderDate = '';
   private promisedDeliveryDate = '';
   private previousOrder = '';
+  private applicationOpen = false;
+  private nextHeaderOrder?: string;
   private readonly holds: SalesOrderHoldTracker;
 
   constructor(private readonly page: Page, onHoldIdentified?: (code: string) => Promise<void>, private readonly beforeLotEntry?: (requirement: LotRequirement) => Promise<void>, private readonly beforeOrderSubmit?: () => Promise<void>) {
@@ -36,27 +38,68 @@ export class SalesOrderEntryPage {
     this.messages = new JdeMessageProcessor(this.form, messages => this.holds.capture(messages));
   }
 
-  async enterSalesOrder(data: SalesOrderTestData) {
+  async enterSalesOrder(data: SalesOrderTestData, closeAfter = true) {
     const { application, version } = otc48Config.salesOrderEntry;
-    await this.open(application, version);
+    if (this.applicationOpen) {
+      if (!this.nextHeaderOrder) throw new Error('Sales Order Entry has an unfinished or unacknowledged order; stopped without reopening or submitting it again.');
+      await this.prepareNextHeader(this.nextHeaderOrder);
+      this.resetOrder();
+      console.info(`[Sales Order Entry] Reusing Order Header Revisions for TestNo ${data.testNo}.`);
+    } else {
+      await this.open(application, version);
+    }
+    this.nextHeaderOrder = undefined;
     await this.enterHeader(data.header);
     await this.saveHeader();
     await this.calculateDeliveryDate();
     await this.enterDetails(data);
     await this.submitOrder();
     const result = await this.recordCreatedOrder(data.testNo);
-    await this.close();
+    this.nextHeaderOrder = result.orderNumber;
+    if (closeAfter) await this.close();
     return result;
   }
 
   async open(application: string, version: string) {
-    this.holds.reset();
+    if (this.applicationOpen) throw new Error('Sales Order Entry is already open; use the acknowledged next-order header instead of reopening the application.');
+    this.resetOrder();
     await new FastpathPage(this.page).navigateTo(`${application} ${version}`,
       this.form.frame.getByRole('button', { name: 'Add (Ctrl+Alt+A)', exact: true }));
+    this.applicationOpen = true;
     await this.messages.actionAndContinue(() => this.form.clickButton('Add (Ctrl+Alt+A)'),
       () => this.form.isFieldVisible('HdrBusinessUnit'), 'open sales order header');
     // Wait for a field unique to the new header, not similarly named inquiry filters.
     await this.form.verifyFieldVisible('HdrBusinessUnit');
+  }
+
+  private resetOrder() {
+    this.holds.reset();
+    this.orderDate = '';
+    this.promisedDeliveryDate = '';
+    this.previousOrder = '';
+  }
+
+  private async prepareNextHeader(savedOrder: string) {
+    let failure: { error: unknown } | undefined;
+    await expect.poll(async () => {
+      try {
+        await this.form.waitForIdle();
+        await this.messages.abortOnErrors('prepare next sales order header');
+        const titles = await this.form.frame.locator(jdeLocators.reportHeading)
+          .filter({ visible: true }).allTextContents();
+        if (!titles.some(title => /^Order Header Revisions$/i.test(title.replace(/[\s\u200B\uFEFF]+/g, ' ').trim()))) return false;
+        const branch = this.form.formField('HdrBusinessUnit');
+        const save = this.form.frame.getByRole('button', { name: 'Save and Continue', exact: true });
+        if (!(await branch.isVisible()) || !(await branch.isEnabled()) || !(await save.isVisible()) || !(await save.isEnabled())) return false;
+        const previous = this.form.formField('Previous Order Number');
+        return await previous.isVisible() && (await previous.inputValue()).trim() === savedOrder;
+      } catch (error) {
+        if (isJdeNavigationInterruption(error)) return false;
+        failure = { error };
+        return true;
+      }
+    }, { timeout: 30_000, message: 'Wait for the saved order to leave a ready Order Header Revisions form; do not resubmit or reopen' }).toBe(true);
+    if (failure) throw failure.error;
   }
 
   async enterHeader(header: SalesOrderTestData['header']) {
@@ -168,8 +211,13 @@ export class SalesOrderEntryPage {
 
   async close() {
     // Cancel the next blank entry opened by "Submit and Enter New", then close the application.
-    await this.form.clickButton('Cancel');
-    await this.form.clickButton('Close (Ctrl+Alt+L)');
+    if (this.nextHeaderOrder) await this.prepareNextHeader(this.nextHeaderOrder);
+    const add = this.form.frame.getByRole('button', { name: 'Add (Ctrl+Alt+A)', exact: true });
+    await this.messages.actionAndContinue(() => this.form.clickButton('Cancel'),
+      () => add.isVisible(), 'cancel the next blank sales order');
+    await this.form.closeApplication(add);
+    this.applicationOpen = false;
+    this.nextHeaderOrder = undefined;
   }
 }
 

@@ -23,3 +23,16 @@ test('test', async ({ page }) => {
   await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
   await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().getByRole('button', { name: 'OK (Ctrl+Alt+O)' }).click();
 });
+
+// Multi-case alternative: resolve the fourth order criterion by its descriptive DOCO heading.
+// Use this only when more than one workflow case is selected; preserve other version defaults.
+// currentOrderNumbers are the runtime orders, not recording samples.
+await form.getByRole('tab', { name: 'Range of Values', exact: true }).click();
+await form.getByRole('tab', { name: 'List of Values', exact: true }).click();
+for (const orderNumber of currentOrderNumbers) {
+  await form.locator('#LITtfList').fill(orderNumber);
+  await form.getByRole('button', { name: 'Add (Ctrl+Alt+A)', exact: true }).click();
+}
+await form.getByRole('button', { name: 'OK (Ctrl+Alt+O)', exact: true }).click();
+// Advance the standard output forms by acknowledged identity changes, then close Batch Versions.
+// Domestic printing waits for this submission acknowledgement and application closure.
