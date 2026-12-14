@@ -16,6 +16,7 @@ export interface PickConfirmResult {
 export class PickConfirmPage {
   private readonly form: JdeForm;
   private readonly messages: JdeMessageProcessor;
+  private applicationOpen = false;
 
   constructor(private readonly page: Page) {
     this.form = new JdeForm(page);
@@ -80,13 +81,18 @@ export class PickConfirmPage {
     return result!;
   }
 
-  async confirm(orderNumber: string, orderType: string = otc48Config.pickConfirm.orderType): Promise<PickConfirmResult> {
+  async confirm(orderNumber: string, orderType: string = otc48Config.pickConfirm.orderType, closeAfter = true): Promise<PickConfirmResult> {
     orderNumber = orderNumber.trim(); orderType = orderType.trim();
     if (!/^\d+$/.test(orderNumber) || !/^[A-Za-z0-9]+$/.test(orderType)) {
       throw new Error('Pick Confirm requires the current numeric order number and an order type.');
     }
     const { application, version, maxConfirmationBatches } = otc48Config.pickConfirm;
-    await new FastpathPage(this.page).navigateTo(`${application} ${version}`, this.form.formField('Order Number'));
+    if (!this.applicationOpen) {
+      await new FastpathPage(this.page).navigateTo(`${application} ${version}`, this.form.formField('Order Number'));
+      this.applicationOpen = true;
+    }
+    await this.form.waitForIdle();
+    await this.messages.abortOnErrors('prepare Pick Confirm inquiry');
     await expect.poll(() => this.isInquiry(), { timeout: 60_000, message: 'Wait for the Pick Confirm inquiry' }).toBe(true);
     // JDE renames the checked control to "Clear all fetched records".
     // Match both states so verification survives the selection response.
@@ -127,8 +133,11 @@ export class PickConfirmPage {
     }
     // Only an explicit zero-result Find completes this process, including when
     // the order had no pending picks on entry. Never use a fixed repeat count.
-    await this.form.closeApplication(this.form.formField('Order Number'));
-    console.info(`[Pick Confirm] Order ${orderNumber}: no pending rows; application closed.`);
+    if (closeAfter) {
+      await this.form.closeApplication(this.form.formField('Order Number'));
+      this.applicationOpen = false;
+    }
+    console.info(`[Pick Confirm] Order ${orderNumber}: no pending rows; application ${closeAfter ? 'closed' : 'kept open for the next order'}.`);
     return { orderNumber, orderType, confirmationBatches, allPicksConfirmed: true };
   }
 }

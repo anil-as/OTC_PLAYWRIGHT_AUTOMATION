@@ -16,6 +16,7 @@ export class ConfirmLoadPage {
   private readonly form: JdeForm;
   private readonly messages: JdeMessageProcessor;
   private confirmationActive = false;
+  private applicationOpen = false;
 
   constructor(private readonly page: Page) {
     this.form = new JdeForm(page, {
@@ -182,11 +183,16 @@ export class ConfirmLoadPage {
     }).toBe(true);
   }
 
-  async confirm(loadNumber: string): Promise<ConfirmLoadResult> {
+  async confirm(loadNumber: string, closeAfter = true): Promise<ConfirmLoadResult> {
     loadNumber = loadNumber.trim();
     if (!/^\d+$/.test(loadNumber)) throw new Error('Confirm Load requires the current numeric load number.');
     const { application, version, maxConfirmationForms } = otc48Config.confirmLoad;
-    await new FastpathPage(this.page).navigateTo(`${application} ${version}`, this.loadFilter());
+    if (!this.applicationOpen) {
+      await new FastpathPage(this.page).navigateTo(`${application} ${version}`, this.loadFilter());
+      this.applicationOpen = true;
+    }
+    await this.form.waitForIdle();
+    await this.messages.abortOnErrors('prepare Confirm Load inquiry');
     await expect.poll(() => this.isInquiry(), { timeout: 60_000, message: 'Wait for Confirm Load inquiry' }).toBe(true);
     await this.find(loadNumber, true);
     await this.selectCurrentLoad(loadNumber);
@@ -239,7 +245,41 @@ export class ConfirmLoadPage {
         lastSubmittedKey = before.key;
         console.info(`[Confirm Load] Load ${loadNumber}: submitting "${before.heading}".`);
         const readAfter = this.settledFormReader();
-        await this.messages.submitAndContinue('OK (Ctrl+Alt+O)', async () => {
+        let submitted = false;
+        await this.messages.actionAndContinue(async () => {
+          if (submitted) {
+            // The permitted Invalid Version acknowledgement can race the return
+            // to inquiry. Wait for a readable destination before arming a POST
+            // listener or looking for an OK belonging to a disappearing form.
+            const readAcknowledgement = this.settledFormReader();
+            let destination: 'inquiry' | 'form' | undefined;
+            let snapshot: Awaited<ReturnType<ConfirmLoadPage['formSignature']>>;
+            let failure: { error: unknown } | undefined;
+            await expect.poll(async () => {
+              try {
+                await this.form.waitForIdle();
+                if (await this.isInquiry()) {
+                  this.confirmationActive = false;
+                  await this.messages.abortOnErrors('finish load confirmation before error acknowledgement');
+                  destination = 'inquiry';
+                  return true;
+                }
+                await this.messages.abortOnErrors('read load confirmation before error acknowledgement');
+                snapshot = await readAcknowledgement();
+                if (!snapshot) return false;
+                destination = 'form';
+                return true;
+              } catch (error) {
+                failure = { error };
+                return true;
+              }
+            }, { timeout: 30_000, message: 'Wait for a readable Confirm Load acknowledgement or return to inquiry' }).toBe(true);
+            if (failure) throw failure.error;
+            if (destination === 'inquiry' || snapshot?.key !== current.key) return;
+          }
+          submitted = true;
+          await this.form.submitButton('OK (Ctrl+Alt+O)');
+        }, async () => {
           if (await this.isInquiry()) return true;
           const after = await readAfter();
           return after !== undefined && after.key !== current.key;
@@ -253,8 +293,11 @@ export class ConfirmLoadPage {
     // Refresh once after the entire dialog sequence; this is an inquiry action,
     // never another confirmation submission. The recording supplies no status code.
     await this.find(loadNumber, false);
-    await this.form.closeApplication(this.loadFilter());
-    console.info(`[Confirm Load] Load ${loadNumber}: confirmation submitted; inquiry refreshed and application closed.`);
+    if (closeAfter) {
+      await this.form.closeApplication(this.loadFilter());
+      this.applicationOpen = false;
+    }
+    console.info(`[Confirm Load] Load ${loadNumber}: confirmation submitted; inquiry refreshed and application ${closeAfter ? 'closed' : 'kept open for the next load'}.`);
     return { loadNumber, confirmationForms, confirmationSubmitted: true };
   }
 }

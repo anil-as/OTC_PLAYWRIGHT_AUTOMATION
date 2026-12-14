@@ -2,10 +2,10 @@ import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { otc48Config, type SalesOrderTestData } from '../../../config/OTC/48.config';
 import { JdeForm } from '../../../common/form';
 import { JdeGrid } from '../../../common/grid';
-import { holdReleaseLocators } from '../../../common/locators';
+import { holdReleaseLocators, jdeLocators } from '../../../common/locators';
 import { JdeSession, ThirdSession } from '../../../common/session';
 import { FastpathPage } from '../../../utils/Fastpath';
-import { JdeMessageProcessor } from '../../../utils/jdeMessages';
+import { JdeMessageProcessor, isJdeNavigationInterruption } from '../../../utils/jdeMessages';
 import { LoadingPage } from '../../../utils/Loading';
 import { LotPreparation, lotRequirements, lotRequirementKey, type LotRequirement, type LotPreparationResult } from '../../../utils/LotPreparation';
 import { LotAvailabilityCheck } from '../../../utils/LotAvailability';
@@ -141,6 +141,45 @@ export class HoldReleasePage {
       .scrollToColumn(holdReleaseLocators.holdCodeColumn);
   }
 
+  private async releaseDestination(orderNumber: string, holdCode: string) {
+    // Capture both destinations together: JDE may replace inquiry between any
+    // two awaited reads. Never wait on an inquiry field after it has disappeared.
+    try {
+      return await this.form.formField('Password').or(this.orderFilter())
+        .or(this.heldRow(orderNumber, holdCode))
+        .or(this.form.frame.locator(jdeLocators.reportHeading))
+        .evaluateAll((elements, order) => {
+          if (document.readyState === 'loading') return false;
+          const visible = (element: Element) => element.getClientRects().length > 0
+            && getComputedStyle(element).visibility !== 'hidden';
+          const live = elements.filter(visible);
+          const fields = live.filter(element => element.tagName === 'INPUT') as HTMLInputElement[];
+          if (fields.some(field => !field.name.startsWith('qbe'))) return true;
+          const inquiry = live.some(element => element.matches('#formHeading, #jdeFormTitle')
+            && /^Work With Held Orders$/i.test((element.textContent || '').replace(/\s+/g, ' ').trim()));
+          // A reused P43070 session can release directly without another password
+          // dialog. The caller still refreshes Find and verifies absence afterwards.
+          return inquiry && fields.some(field => field.name.startsWith('qbe') && field.value.trim() === order)
+            && !live.some(element => element.tagName === 'TR');
+        }, orderNumber);
+    } catch (error) {
+      if (isJdeNavigationInterruption(error)) return false; // Shared bounded poll retries only this read.
+      throw error;
+    }
+  }
+
+  private async isReservationRejection(error: unknown) {
+    // Only a reported JDE rejection is recoverable, never HTTP/transport errors
+    // or a missing response whose business outcome is unknown.
+    if (!(error instanceof Error) || !/^\[JDE\].*: 1 error\(s\); aborting\./.test(error.message)) return false;
+    const messages = await this.messages.read();
+    const issue = messages.text.split('Issues (click each label for more information):')[1]
+      ?.split('Please look for the highlighted fields')[0].replace(/\s+/g, ' ').trim();
+    return messages.errors === 1 && messages.warnings === 0 && !!issue
+      && /^Reserved by .+$/.test(issue)
+      && /^Work With Held Orders$/i.test(await this.form.readFormTitle());
+  }
+
   async release(orderNumber: string, holdCode: string, password: string, closeAfter = true) {
     if (!orderNumber.trim() || !holdCode.trim() || !password) {
       throw new Error('Order number, hold code and its retrieved password are required for release.');
@@ -151,17 +190,43 @@ export class HoldReleasePage {
       this.applicationOpen = true;
     }
     await this.findOrder(orderNumber);
-    const row = this.heldRow(orderNumber, holdCode);
-    await expect(row, `Wait for one held row for order ${orderNumber}, hold ${holdCode}`)
-      .toHaveCount(1, { timeout: 60_000 });
-    await this.form.selectRow(row, holdCode);
-    await this.form.act(() => this.form.frame.locator('a').filter({ hasText: /^Row$/ }).click());
-    await this.messages.actionAndContinue(
-      () => this.form.act(() => this.form.frame.getByText('Release', { exact: true }).click()),
-      () => this.form.isFieldVisible('Password'), 'open hold release');
-    await this.form.fillField('Password', password);
-    await this.messages.submitAndContinue('OK (Ctrl+Alt+O)', async () =>
-      !(await this.form.isFieldVisible('Password')), 'release order hold');
+    let reservationRefreshes = 0;
+    for (;;) {
+      const row = this.heldRow(orderNumber, holdCode);
+      await expect(row, `Wait for one held row for order ${orderNumber}, hold ${holdCode}`)
+        .toHaveCount(1, { timeout: 60_000 });
+      await this.form.selectRow(row, holdCode);
+      await this.form.act(() => this.form.frame.locator('a').filter({ hasText: /^Row$/ }).click());
+      try {
+        await this.messages.actionAndContinue(
+          () => this.form.submitAction(() => this.form.frame.getByText('Release', { exact: true }).click(), 'open hold release'),
+          () => this.releaseDestination(orderNumber, holdCode), 'open hold release');
+        break;
+      } catch (error) {
+        if (!await this.isReservationRejection(error)) throw error;
+        let rejection = error;
+        for (;;) {
+          if (reservationRefreshes >= 2) throw rejection;
+          await expect(this.orderFilter(), 'Preserve the reserved order filter before Find').toHaveValue(orderNumber);
+          console.info(`[Hold Release] Order ${orderNumber}: reservation; Find refresh ${++reservationRefreshes}/2.`);
+          try {
+            // Deliberately bypass only the pre-action issue check: this read-only
+            // Find must be allowed to clear the already-identified reservation.
+            await this.form.submitButton('Find (Ctrl+Alt+I)');
+            await this.messages.abortOnErrors('refresh reserved held order');
+            break;
+          } catch (refreshError) {
+            if (!await this.isReservationRejection(refreshError)) throw refreshError;
+            rejection = refreshError;
+          }
+        }
+      }
+    }
+    if (await this.form.isFieldVisible('Password')) {
+      await this.form.fillField('Password', password);
+      await this.messages.submitAndContinue('OK (Ctrl+Alt+O)', async () =>
+        !(await this.form.isFieldVisible('Password')), 'release order hold');
+    }
 
     // A closed password dialog alone is insufficient: refresh the held-order inquiry.
     await this.findOrder(orderNumber);

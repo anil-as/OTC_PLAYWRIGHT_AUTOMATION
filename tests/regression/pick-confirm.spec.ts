@@ -87,7 +87,8 @@ for (const scenario of ['three-batches', 'none', 'warning', 'save-error', 'find-
         window.addEventListener('DOMContentLoaded', inquiry);
       </script>
     `);
-    const action = new PickConfirmPage(page).confirm('482999');
+    const pickConfirm = new PickConfirmPage(page);
+    const action = pickConfirm.confirm('482999', undefined, scenario !== 'none');
     const error = scenario === 'find-error' ? 'Pick inquiry failed' : scenario === 'save-error' ? 'Pick save failed'
       : scenario === 'no-progress' ? 'no fresh inquiry result' : scenario === 'partial-selection' ? 'Verify every fetched pick line is selected before OK' : '';
     if (error) await expect(action).rejects.toThrow(error);
@@ -108,8 +109,20 @@ for (const scenario of ['three-batches', 'none', 'warning', 'save-error', 'find-
     expect(state.selects).toBe(scenario === 'none' || scenario === 'find-error' ? 0 : stopped ? 1 : confirmed);
     expect(state.submits).toBe(scenario === 'partial-selection' ? 0 : state.selects + (scenario === 'warning' ? 1 : 0));
     expect(state.saved).toHaveLength(confirmed);
-    expect(state.closes).toBe(error ? 0 : 1);
+    expect(state.closes).toBe(error || scenario === 'none' ? 0 : 1);
     await expect(page.getByRole('textbox', { name: 'Fast Path' })).toHaveValue('P4205 ODC0002');
+    if (scenario === 'none') {
+      // Reuse the existing inquiry, replacing both filters without another Fast Path.
+      await page.getByRole('textbox', { name: 'Fast Path' }).fill('');
+      await expect(pickConfirm.confirm('483000', 'S2')).resolves.toMatchObject({
+        orderNumber: '483000', orderType: 'S2', confirmationBatches: 0,
+      });
+      expect(await frame.evaluate(() => (window as any).finds)).toEqual([
+        { order: '482999', type: 'S1' }, { order: '483000', type: 'S2' },
+      ]);
+      expect(await frame.evaluate(() => (window as any).closes)).toBe(1);
+      await expect(page.getByRole('textbox', { name: 'Fast Path' })).toHaveValue('');
+    }
   });
 }
 

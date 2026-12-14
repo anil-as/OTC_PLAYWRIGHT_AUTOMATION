@@ -1,4 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Locator } from '@playwright/test';
+import { JdeForm, setLiteralList } from '../../src/common/form';
+import { JdeMessageProcessor } from '../../src/utils/jdeMessages';
 import { PrintAckPage } from '../../src/pages/OTC/48/04_PRINT_ACK';
 import { FreightUpdatePage } from '../../src/pages/OTC/48/10_FREIGHT_UPDATE';
 import { AllocateFreightToRevenueBusinessUnitPage } from '../../src/pages/OTC/48/11_ALLOCATE_FREIGHT_TO_REVENUE_BUSINESS_UNIT';
@@ -63,19 +65,19 @@ async function reports(page: Page, scenario = 'normal') {
       for(const operand of document.querySelectorAll('[id^="RightOperand"]'))operand.onchange=()=>{
         if(operand.value!=='Literal')return;
         document.getElementById('dataOk').hidden=true;
-        document.getElementById('dialog').innerHTML='<input id="LITtf"'+(scenario==='range-default'?' hidden':'')+'><button role="tab" id="range">Range of Values</button><button role="tab" id="list">List of Values</button><div id="listPanel" hidden><input id="LITtfList"><select id="LITList" size="4"></select>'+button('Add (Ctrl+Alt+A)','add')+'</div>'+ok('literalOk');
+        document.getElementById('dialog').innerHTML='<input id="LITtf"'+(scenario==='range-default'?' hidden':'')+'><button role="tab" id="range">Range of Values</button><button role="tab" id="list">List of Values</button><div id="listPanel" hidden><input id="LITtfList"><select id="litList" size="4"></select>'+button('Add (Ctrl+Alt+A)','add')+'</div>'+ok('literalOk');
         let listMode=false;
         document.getElementById('range').onclick=()=>{window.tabs.push('range');};
         document.getElementById('list').onclick=()=>{listMode=true;window.tabs.push('list');document.getElementById('listPanel').hidden=false;
-          if(scenario==='existing-default')document.getElementById('LITList').add(new Option('999999','999999'));
+          if(scenario==='existing-default')document.getElementById('litList').add(new Option('999999','999999'));
         };
         document.getElementById('add').onclick=()=>{
           const input=document.getElementById('LITtfList');
           if(scenario==='add-error'){document.getElementById('jdeINYFE').textContent='This form has 1 Errors 0 Warnings Invalid list entry';return;}
-          window.adds.push(input.value);document.getElementById('LITList').add(new Option(input.value,input.value));input.value='';
+          window.adds.push(input.value);document.getElementById('litList').add(new Option(input.value,input.value));input.value='';
         };
         function save(){
-          const value=listMode?[...document.getElementById('LITList').options].map(o=>o.value):document.getElementById('LITtf').value;
+          const value=listMode?[...document.getElementById('litList').options].map(o=>o.value):document.getElementById('LITtf').value;
           window.criteria.push({program,row:operand.id,value});
           const persisted=listMode?'LIST:'+value.join(','):value;
           operand.add(new Option(listMode?'List of Values':value.trim()||'Blank',persisted));operand.value=persisted;
@@ -96,6 +98,59 @@ async function reports(page: Page, scenario = 'normal') {
 }
 
 const numbers = ['907001', '907002', '907003'];
+
+for (const interruption of ['Execution context was destroyed', 'Frame was detached', 'Unrelated script failure']) {
+  test(`literal list read interruption: ${interruption}`, async ({ page }) => {
+    await page.setContent('<iframe name="e1menuAppIframe"></iframe>');
+    const frame = page.frames()[1];
+    await frame.setContent(`<button role="tab">List of Values</button>
+      <input id="LITtfList"><select id="litList" size="6"></select><div id="jdeINYFE"></div>
+      <button id="add" aria-label="Add (Ctrl+Alt+A)">Add</button>
+      <button id="ok" aria-label="OK (Ctrl+Alt+O)">OK</button>
+      <script>
+        window.adds=[];window.saves=0;
+        document.querySelector('#add').onclick=()=>{
+          const value=document.querySelector('#LITtfList').value;window.adds.push(value);
+          document.querySelector('#litList').add(new Option(value,value));
+        };
+        document.querySelector('#ok').onclick=()=>{window.saves++;document.querySelector('#LITtfList').remove();};
+      </script>`);
+    const form = new JdeForm(page);
+    const originalFrame = form.frame;
+    let interrupted = false;
+    const wrap = (locator: Locator): Locator => new Proxy(locator, {
+      get(target, property) {
+        if (property === 'filter') return (...args: Parameters<Locator['filter']>) => wrap(target.filter(...args));
+        if (property === 'evaluateAll') return async (...args: unknown[]) => {
+          if (!interrupted && await frame.evaluate(() => (window as any).adds.length === 1)) {
+            interrupted = true;
+            throw new Error(interruption);
+          }
+          return Reflect.apply(target.evaluateAll, target, args);
+        };
+        const member = Reflect.get(target, property, target);
+        return typeof member === 'function' ? member.bind(target) : member;
+      },
+    });
+    Object.defineProperty(form, 'frame', { value: new Proxy(originalFrame, {
+      get(target, property) {
+        if (property === 'locator') return (...args: Parameters<typeof target.locator>) => {
+          const locator = target.locator(...args);
+          return args[0] === '[id^="LIT"], #litList' ? wrap(locator) : locator;
+        };
+        const member = Reflect.get(target, property, target);
+        return typeof member === 'function' ? member.bind(target) : member;
+      },
+    }) });
+    const action = setLiteralList(form, new JdeMessageProcessor(form), numbers, 'test literal list');
+    if (interruption === 'Unrelated script failure') await expect(action).rejects.toThrow(interruption);
+    else await action;
+    expect(interrupted).toBe(true);
+    expect(await frame.evaluate(() => (window as any).adds)).toEqual(
+      interruption === 'Unrelated script failure' ? [numbers[0]] : numbers);
+    expect(await frame.evaluate(() => (window as any).saves)).toBe(interruption === 'Unrelated script failure' ? 0 : 1);
+  });
+}
 test('opens List of Values when the literal dialog initially has no visible single-value editor', async ({ page }) => {
   const frame = await reports(page, 'range-default');
   await new PrintAckPage(page).printAcknowledgments(numbers);
@@ -117,7 +172,7 @@ for (const program of ['ack', 'freight', 'allocation', 'edit', 'invoice', 'sales
     expect(state.submissions).toHaveLength(1);
     expect(state.criteria.filter((c: any) => Array.isArray(c.value)).map((c: any) => c.value)).toEqual([numbers]);
     expect(state.adds).toEqual(numbers);
-    expect(state.tabs).toEqual(['range', 'list']);
+    expect(state.tabs).toEqual(['list']);
     expect(state.closes).toBe(1);
     expect(state.deletes).toHaveLength(program === 'invoice' || program === 'sales' ? 1 : 0);
     if (program === 'freight') expect(state.criteria[0]).toMatchObject({ row: 'RightOperand1', value: '224761' });

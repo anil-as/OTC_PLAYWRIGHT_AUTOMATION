@@ -86,8 +86,12 @@ export async function runWorkflowBatch(page: Page, inputs: ReturnType<typeof rea
     });
     await stage('06 - Approve load', entry => new ApproveLoadPage(page).approve(entry.load!.loadNumber));
     await stage('07 - Trailer and seal', entry => new TrailerSealPage(page).add(entry.load!.loadNumber, entry.trailerSeal));
-    await stage('08 - Pick Confirm', entry => new PickConfirmPage(page).confirm(entry.order!.orderNumber));
-    await stage('09 - Confirm Load', entry => new ConfirmLoadPage(page).confirm(entry.load!.loadNumber));
+    const pickConfirm = new PickConfirmPage(page);
+    await stage('08 - Pick Confirm', entry => pickConfirm.confirm(entry.order!.orderNumber,
+      undefined, entry === cases[cases.length - 1]));
+    const confirmLoad = new ConfirmLoadPage(page);
+    await stage('09 - Confirm Load', entry => confirmLoad.confirm(entry.load!.loadNumber,
+      entry === cases[cases.length - 1]));
     if (cases.length > 1) {
       await step('10 - Freight Update using load lists grouped by Ship To', async () => attach('10-freight-update',
         await new FreightUpdatePage(page).runMany(cases.map(entry => ({

@@ -266,25 +266,65 @@ export function reportNumbers(values: readonly string[], description: string): s
 /** Client-side literal editing only; never replay a report submission to recover this dialog. */
 export async function setLiteralList(form: JdeForm, messages: JdeMessageProcessor, values: readonly string[], context: string) {
   const numbers = reportNumbers(values, context);
-  const range = form.frame.getByRole('tab', { name: 'Range of Values', exact: true });
   const list = form.frame.getByRole('tab', { name: 'List of Values', exact: true });
-  await messages.actionAndContinue(() => form.act(() => range.click()), () => list.isVisible(), `${context}: select Range of Values`);
   const input = form.frame.locator('#LITtfList');
   await messages.actionAndContinue(() => form.act(() => list.click()), () => input.isVisible(), `${context}: select List of Values`);
-  const readValues = () => form.frame.locator('[id^="LIT"]').filter({ visible: true }).evaluateAll(elements => {
+  // JDE's entry editor is LITtfList, but the saved list is lowercase litList.
+  const captureValues = () => form.frame.locator('[id^="LIT"], #litList').filter({ visible: true }).evaluateAll(elements => {
+    if (document.readyState === 'loading') return undefined;
     const values: string[] = [];
+    let readable = false;
     for (const element of elements) {
       if (element instanceof HTMLSelectElement) {
+        readable = true;
         for (const option of element.options) {
           const text = (option.textContent || '').trim();
           if (/^\d+$/.test(text)) values.push(text);
         }
       } else if (element instanceof HTMLTextAreaElement) {
+        readable = true;
         values.push(...element.value.split(/[\s,;]+/).filter(value => /^\d+$/.test(value)));
       }
     }
-    return values;
+    return readable ? values : undefined;
   });
+  const readValues = async (): Promise<string[]> => {
+    let lastNavigationError: unknown;
+    try {
+      const values = await captureValues();
+      if (values !== undefined) return values;
+    } catch (error) {
+      if (!isJdeNavigationInterruption(error)) throw error;
+      lastNavigationError = error;
+    }
+    let values: string[] | undefined;
+    let failure: { error: unknown } | undefined;
+    try {
+      await expect.poll(async () => {
+        try {
+          await form.waitForIdle();
+          await messages.abortOnErrors(`${context}: read literal list after navigation`);
+          values = await captureValues();
+          return values !== undefined;
+        } catch (error) {
+          if (isJdeNavigationInterruption(error)) {
+            lastNavigationError = error;
+            return false;
+          }
+          failure = { error };
+          return true;
+        }
+      }, { timeout: 15_000, intervals: [50, 100, 250, 500],
+        message: `${context}: wait for a readable literal list after navigation` }).toBe(true);
+    } catch (error) {
+      throw new Error(`${context}: literal list remained unreadable; stopped without repeating Add or submitting the report.`, {
+        cause: lastNavigationError ?? error,
+      });
+    }
+    if (failure) throw failure.error;
+    if (values === undefined) throw new Error(`${context}: literal list could not be read.`);
+    return values;
+  };
   if ((await readValues()).length) throw new Error(`${context}: List of Values contains existing entries; stopped rather than including unrequested records.`);
   const added: string[] = [];
   for (const number of numbers) {

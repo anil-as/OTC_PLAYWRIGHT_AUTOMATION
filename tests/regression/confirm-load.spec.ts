@@ -2,7 +2,7 @@ import { test, expect, type FrameLocator } from '@playwright/test';
 import { ConfirmLoadPage } from '../../src/pages/OTC/48/09_CONFIRM_LOAD';
 
 for (const scenario of ['flow', 'warnings', 'delayed', 'save-error', 'selection-error', 'wrong-load', 'query-error', 'same-form',
-  'invalid-version', 'version-after-warning', 'invalid-version-on-open', 'mixed-errors', 'inquiry-invalid-version',
+  'invalid-version', 'ack-return-to-inquiry', 'version-after-warning', 'invalid-version-on-open', 'mixed-errors', 'inquiry-invalid-version',
   'persistent-invalid-version', 'final-inquiry-invalid-version', 'navigation-after-submit', 'navigation-before-submit', 'signature-error',
   'toolbar-rendering', 'staged-rendering', 'disabled-ok', 'return-to-confirm-form', 'return-cycle',
   'late-inquiry', 'late-inquiry-after-invalid-version', 'late-inquiry-error',
@@ -103,6 +103,12 @@ for (const scenario of ['flow', 'warnings', 'delayed', 'save-error', 'selection-
             window.attempts.push(index);
             if (index === 3 && [...document.querySelectorAll('.line')].some(line => !line.checked)) throw new Error('All fetched lines must be checked');
             await post();
+            if (${scenario === 'ack-return-to-inquiry'} && index === 2) {
+              invalidVersion();
+              document.getElementById(okId).remove();
+              setTimeout(() => { window.done = true; inquiry(); }, 1200);
+              return;
+            }
             if (${scenario === 'save-error'} && index === 2) { error('Load confirmation failed'); return; }
             if (${scenario === 'mixed-errors'} && index === 2) { invalidVersion(true); return; }
             if (${['late-inquiry-after-invalid-version', 'empty-lines-after-version'].includes(scenario)} && index === 3 && !window.invalidShown) {
@@ -211,7 +217,7 @@ for (const scenario of ['flow', 'warnings', 'delayed', 'save-error', 'selection-
         },
       });
     }
-    const action = process.confirm('851999');
+    const action = process.confirm('851999', scenario !== 'flow');
     const failure = scenario === 'save-error' ? 'Load confirmation failed'
       : scenario === 'selection-error' ? 'Shipment selection failed'
       : scenario === 'query-error' ? 'Query reset failed'
@@ -224,7 +230,7 @@ for (const scenario of ['flow', 'warnings', 'delayed', 'save-error', 'selection-
       : scenario === 'signature-error' ? 'Unexpected signature script failure'
       : ['mixed-errors', 'inquiry-invalid-version', 'final-inquiry-invalid-version', 'late-inquiry-error'].includes(scenario) ? 'error(s); aborting' : '';
     if (failure) await expect(action).rejects.toThrow(failure);
-    else await expect(action).resolves.toEqual({ loadNumber: '851999', confirmationForms: scenario === 'empty-lines-after-version' ? 7 : lateInquiry ? 4 : 5, confirmationSubmitted: true });
+    else await expect(action).resolves.toEqual({ loadNumber: '851999', confirmationForms: scenario === 'ack-return-to-inquiry' ? 3 : scenario === 'empty-lines-after-version' ? 7 : lateInquiry ? 4 : 5, confirmationSubmitted: true });
     if (['navigation-after-submit', 'navigation-before-submit', 'signature-error'].includes(scenario)) expect(interruptedSnapshots).toBe(1);
     const state = await frame.evaluate(() => ({
       queries: (window as unknown as { queries: string[] }).queries,
@@ -239,16 +245,16 @@ for (const scenario of ['flow', 'warnings', 'delayed', 'save-error', 'selection-
     if (!failure) {
       expect(state.queries).toEqual(['(new)', '(new)']);
       expect(state.finds).toEqual([{ action: 'Enter', load: '851999', query: '(new)' }, { action: 'Find', load: '851999', query: '(new)' }]);
-      expect(state.attempts).toEqual(scenario === 'empty-lines-after-version' ? [0, 1, 2, 3, 3, 2, 3, 4]
+      expect(state.attempts).toEqual(scenario === 'ack-return-to-inquiry' ? [0, 1, 2] : scenario === 'empty-lines-after-version' ? [0, 1, 2, 3, 3, 2, 3, 4]
         : scenario === 'late-inquiry-after-invalid-version' ? [0, 1, 2, 3, 3]
         : lateInquiry ? [0, 1, 2, 3] : scenario === 'warnings' ? [0, 0, 1, 2, 3, 4]
         : scenario === 'invalid-version' ? [0, 1, 2, 2, 3, 4]
         : scenario === 'version-after-warning' ? [0, 1, 2, 2, 2, 3, 4] : [0, 1, 2, 3, 4]);
-      expect(state.saved).toEqual(scenario === 'empty-lines-after-version' ? [0, 1, 2, 3, 2, 3, 4] : lateInquiry ? [0, 1, 2, 3] : [0, 1, 2, 3, 4]);
-      expect(state.selected).toBe(!['empty-lines', 'empty-without-message'].includes(scenario));
+      expect(state.saved).toEqual(scenario === 'ack-return-to-inquiry' ? [0, 1] : scenario === 'empty-lines-after-version' ? [0, 1, 2, 3, 2, 3, 4] : lateInquiry ? [0, 1, 2, 3] : [0, 1, 2, 3, 4]);
+      expect(state.selected).toBe(!['ack-return-to-inquiry', 'empty-lines', 'empty-without-message'].includes(scenario));
       expect(state.emptyHeaderChecks).toBe(0);
       expect(state.opened).toBe(1);
-      expect(state.closes).toBe(1);
+      expect(state.closes).toBe(scenario === 'flow' ? 0 : 1);
     } else {
       expect(state.closes).toBe(0);
       if (scenario === 'wrong-load' || scenario === 'query-error' || scenario === 'inquiry-invalid-version') expect(state.opened).toBe(0);
@@ -267,6 +273,21 @@ for (const scenario of ['flow', 'warnings', 'delayed', 'save-error', 'selection-
       if (scenario === 'final-inquiry-invalid-version') expect(state.attempts).toEqual([0, 1, 2, 3, 4]);
     }
     await expect(page.getByRole('textbox', { name: 'Fast Path' })).toHaveValue('P4960 ODC0002');
+    if (scenario === 'flow') {
+      // A second load uses the same inquiry and must not navigate through Fast Path.
+      await page.getByRole('textbox', { name: 'Fast Path' }).fill('');
+      await frame.evaluate(() => { (window as any).done = false; });
+      await expect(process.confirm('852000')).resolves.toEqual({
+        loadNumber: '852000', confirmationForms: 5, confirmationSubmitted: true,
+      });
+      expect(await frame.evaluate(() => (window as any).finds.slice(2))).toEqual([
+        { action: 'Enter', load: '852000', query: '(new)' },
+        { action: 'Find', load: '852000', query: '(new)' },
+      ]);
+      expect(await frame.evaluate(() => (window as any).closes)).toBe(1);
+      expect(await frame.evaluate(() => (window as any).opened)).toBe(2);
+      await expect(page.getByRole('textbox', { name: 'Fast Path' })).toHaveValue('');
+    }
   });
 }
 
