@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    shell: powershell
 jobs:
   windows_server:
     runs-on: windows-latest
