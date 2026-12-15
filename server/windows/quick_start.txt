@@ -1,0 +1,48 @@
+OTC Automation - Windows server simulation package
+
+This package runs the Excel demo API on Windows x64 as a Windows service.
+Node.js 24 is included. Requires Windows Server 2019 or newer and .NET Framework 4.8.
+It contains no live JDE execution, VPN setup, Docker, source credentials or real workbooks.
+
+INSTALL ON EC2
+1. Transfer otc_windows_server.zip to the Windows EC2 instance using a private method
+   such as a private S3 object with a short-lived presigned download URL.
+2. Extract the complete ZIP to a staging folder such as C:\otc_server_setup.
+3. In an elevated PowerShell session run:
+   powershell -NoProfile -ExecutionPolicy Bypass -File C:\otc_server_setup\install_server.ps1
+4. Verify:
+   Get-Service otc_automation_server
+   Invoke-RestMethod http://127.0.0.1:4310/health
+
+The installer registers an automatically started service under LocalService, applies
+restricted directory permissions, and configures bounded restart delays after crashes.
+It does not change EC2 security groups or Windows firewall rules.
+
+PRIVATE DEMO ACCESS
+The API listens only on 127.0.0.1. Keep inbound port 4310 closed.
+For remote desktop-client testing, use AWS Systems Manager port forwarding with
+AWS CLI credentials and the Session Manager plugin on your laptop:
+
+aws ssm start-session --target YOUR_INSTANCE_ID --region ap-southeast-2 --document-name AWS-StartPortForwardingSession --parameters "portNumber=4310,localPortNumber=4310"
+
+First stop the development API on laptop port 4310 so the tunnel can use that port.
+Keep both port numbers identical; the API checks the exact local host and port.
+While the tunnel remains open, open the demo EXE with its default service address
+http://127.0.0.1:4310/. It now reaches EC2 through the authenticated tunnel.
+
+OPERATIONS
+Service: otc_automation_server
+Application: C:\Program Files\otc_automation_server
+Persistent data: C:\ProgramData\otc_automation\server_runtime
+Logs: server.log and server_previous.log (approximately 5 MB each)
+Stop: Stop-Service otc_automation_server
+Start: Start-Service otc_automation_server
+Stop the service before backing up the entire persistent-data directory.
+Preserve its database, uploads and API token together. Do not copy data into release ZIPs.
+The installer refuses an existing installation; reviewed upgrades/rollback remain separate work.
+
+NEXT RELEASE WORK
+Public use requires authenticated HTTPS access, secure session/user isolation and a
+reviewed server exposure design. No public connection or live JDE execution is enabled.
+JDE access from this EC2 server requires its own approved corporate network route.
+Do not install Docker Desktop on this Windows Server for this deployment.

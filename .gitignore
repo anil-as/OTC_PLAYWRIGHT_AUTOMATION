@@ -1,9 +1,17 @@
 
 # Playwright
 node_modules/
+/api_data/
+/dist/
+/.desktop_cache/
+/release/
 /.features-gen/
+/test_results/
+/testResults/
 /test-results/
 /playwright-report/
+/playwright_report/
+/playwrightReport/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/

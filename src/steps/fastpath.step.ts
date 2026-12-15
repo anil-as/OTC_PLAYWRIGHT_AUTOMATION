@@ -1,9 +1,9 @@
 import { createBdd } from 'playwright-bdd';
-import { FastpathPage } from '../utils/Fastpath';
+import { FastpathPage } from '../utils/fastpath';
 
 // Optional BDD sentence adapter; keep the actual navigation in the shared page object.
 const { When } = createBdd();
 
 When('I navigate to {string} using Fast Path', async ({ page }, application: string) => {
-  await new FastpathPage(page).navigateTo(application);
+  await new FastpathPage(page).navigate_to(application);
 });

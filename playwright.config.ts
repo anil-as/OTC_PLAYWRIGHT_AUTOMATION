@@ -6,20 +6,20 @@ if (existsSync('.env')) process.loadEnvFile('.env');
 
 // A second runner must not clear trace files owned by a workflow still running.
 // Workers inherit this identifier; simulated tests use a separate sibling folder.
-const artifactRunId = process.env.OTC48_ARTIFACT_RUN_ID ??= `${Date.now()}-${process.pid}`;
-if (!/^[\w-]+$/.test(artifactRunId)) throw new Error('OTC48_ARTIFACT_RUN_ID must contain only letters, numbers, underscores or hyphens.');
+const artifact_run_id = process.env.OTC48_ARTIFACT_RUN_ID ??= `${Date.now()}-${process.pid}`;
+if (!/^[\w-]+$/.test(artifact_run_id)) throw new Error('OTC48_ARTIFACT_RUN_ID must contain only letters, numbers, underscores or hyphens.');
 
 export default defineConfig({
   // All live workflow and standalone process commands select tagged TypeScript tests here.
   testDir: './tests',
   // Each workflow file contains the complete flow and its independent process tests.
-  testMatch: '**/00_OTC48_FULL_WORKFLOW.test.ts',
-  outputDir: `test-results/live/${artifactRunId}`,
+  testMatch: '**/00_otc48_full_workflow.test.ts',
+  outputDir: `test_results/live/${artifact_run_id}`,
   // Includes session logins, inventory preparation, order entry and load processing.
   // Individual UI actions and business-state checks retain their own bounded deadlines.
   timeout: 600_000,
   expect: { timeout: 15_000 },
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright_report' }]],
   use: {
     // Keep the browser visible for npm test, login, sales and direct Playwright commands.
     headless: false,

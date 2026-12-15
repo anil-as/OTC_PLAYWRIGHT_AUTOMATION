@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { FastpathPage } from '../../src/utils/Fastpath';
+import { FastpathPage } from '../../src/utils/fastpath';
 
 test('retries an ignored Fast Path launch when the application iframe still contains Welcome', async ({ page }) => {
   await page.route('http://jde.test/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Home</h1>' }));
@@ -22,7 +22,7 @@ test('retries an ignored Fast Path launch when the application iframe still cont
     </script>
   `);
   const add = page.frameLocator('iframe[name="e1menuAppIframe"]').getByRole('button', { name: 'Add (Ctrl+Alt+A)', exact: true });
-  await new FastpathPage(page).navigateTo('P42101 ODC0002', add);
+  await new FastpathPage(page).navigate_to('P42101 ODC0002', add);
   await expect(add).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { launches: string[] }).launches))
     .toEqual(['P42101 ODC0002', 'P42101 ODC0002']);

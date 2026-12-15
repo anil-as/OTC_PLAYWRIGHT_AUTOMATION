@@ -1,68 +1,72 @@
 /** Reusable JDE application, popup and batch-report forms for all workflows. */
 import { expect, type Locator, type Page, type Request } from '@playwright/test';
-import { jdeLocators } from './locators';
-import { LoadingPage } from '../utils/Loading';
-import { FastpathPage } from '../utils/Fastpath';
-import { JdeMessageProcessor, isJdeNavigationInterruption, type JdeErrorAllowance } from '../utils/jdeMessages';
+import { jde_locators } from './locators';
+import { LoadingPage } from '../utils/loading';
+import { FastpathPage } from '../utils/fastpath';
+import { JdeMessageProcessor, is_jde_navigation_interruption, type JdeErrorAllowance } from '../utils/jde_messages';
 
 /** Common controls inside JDE's application iframe. Keep screen-specific sequences in pages. */
 export class JdeForm {
   readonly frame;
   private readonly loading: LoadingPage;
 
-  constructor(private readonly page: Page, readonly errorAllowance?: JdeErrorAllowance) {
+  constructor(private readonly page: Page, readonly error_allowance?: JdeErrorAllowance) {
     // A FrameLocator resolves the current iframe again after JDE replaces a form.
-    this.frame = page.frameLocator(jdeLocators.applicationFrame);
+    this.frame = page.frameLocator(jde_locators.application_frame);
     this.loading = new LoadingPage(page);
   }
 
   /** Wait for both shell and application progress indicators; never click an overlay. */
-  async waitForIdle() {
-    await this.loading.waitForIdle(this.frame);
+  async wait_for_idle() {
+    await this.loading.wait_for_idle(this.frame);
   }
 
+  /** Run a control action between idle checks and stop on reported JDE errors. */
   async act(action: () => Promise<unknown>) {
-    await this.waitForIdle();
+    await this.wait_for_idle();
     await action();
-    await this.waitForIdle();
-    await new JdeMessageProcessor(this).abortOnErrors('complete JDE control action');
+    await this.wait_for_idle();
+    await new JdeMessageProcessor(this).abort_on_errors('complete JDE control action');
   }
 
-  async clickButton(name: string) {
+  /** Click an exact button name through the shared loading and error checks. */
+  async click_button(name: string) {
     await this.act(() => this.frame.getByRole('button', { name, exact: true }).click());
   }
 
   /** Exit through JDE's Close control and wait until this application's controls disappear. */
-  async closeApplication(applicationControl: Locator) {
-    await this.clickButton('Close (Ctrl+Alt+L)');
-    await expect(applicationControl, 'Wait for the closed JDE application to disappear')
+  async close_application(application_control: Locator) {
+    await this.click_button('Close (Ctrl+Alt+L)');
+    await expect(application_control, 'Wait for the closed JDE application to disappear')
       .toBeHidden({ timeout: 60_000 });
   }
 
   /** Submit a server-backed action. The message processor checks the resulting UI separately. */
-  async submitButton(name: string, description?: string) {
-    await this.submitAction(() => this.frame.getByRole('button', { name, description, exact: true }).click(), name);
+  async submit_button(name: string, description?: string) {
+    await this.submit_action(() => this.frame.getByRole('button', { name, description, exact: true }).click(), name);
   }
 
-  async submitLink(name: string) {
-    await this.submitAction(() => this.frame.getByRole('link', { name, exact: true }).click(), name);
+  /** Submit a link action with response acknowledgement before checking its destination. */
+  async submit_link(name: string) {
+    await this.submit_action(() => this.frame.getByRole('link', { name, exact: true }).click(), name);
   }
 
-  async cancelForm(destination: Locator, description: string) {
-    await this.clickButton('Cancel (Ctrl+Alt+L)');
-    await this.loading.waitForReady(destination, description, this.frame);
+  /** Cancel once and wait for the caller-supplied destination control. */
+  async cancel_form(destination: Locator, description: string) {
+    await this.click_button('Cancel (Ctrl+Alt+L)');
+    await this.loading.wait_for_ready(destination, description, this.frame);
   }
 
   /** Shared response/loading checks for buttons and Enter in inquiry filters. */
-  async submitAction(action: () => Promise<unknown>, description = 'JDE action') {
-    await this.waitForIdle();
+  async submit_action(action: () => Promise<unknown>, description = 'JDE action') {
+    await this.wait_for_idle();
     // Arm the response listener before clicking so a fast response cannot be missed.
     // E1VirtualClient is the action endpoint observed in the recorded environment.
     let requests = 0;
-    let requestFailure = '';
+    let request_failure = '';
     const matches = (request: Request) => request.method() === 'POST' && request.url().includes('/jde/E1VirtualClient.mafService');
     const observed = (request: Request) => { if (matches(request)) requests++; };
-    const failed = (request: Request) => { if (matches(request)) requestFailure = request.failure()?.errorText || 'Request failed'; };
+    const failed = (request: Request) => { if (matches(request)) request_failure = request.failure()?.errorText || 'Request failed'; };
     this.page.on('request', observed);
     this.page.on('requestfailed', failed);
     let response;
@@ -70,7 +74,7 @@ export class JdeForm {
       [response] = await Promise.all([
         this.page.waitForResponse(response => matches(response.request()), { timeout: 30_000 }).catch(error => {
           if (!(error instanceof Error) || error.name !== 'TimeoutError') throw error;
-          throw new Error(`[JDE] ${description}: no submission response within 30 seconds; ${requests} matching POST request(s) observed on this page.${requestFailure ? ` Network failure: ${requestFailure}.` : ''} The submission outcome is unknown; stopped without repeating the action. Check JDE server/network availability and the record before resubmitting.`, { cause: error });
+          throw new Error(`[JDE] ${description}: no submission response within 30 seconds; ${requests} matching POST request(s) observed on this page.${request_failure ? ` Network failure: ${request_failure}.` : ''} The submission outcome is unknown; stopped without repeating the action. Check JDE server/network availability and the record before resubmitting.`, { cause: error });
         }),
         action(),
       ]);
@@ -81,47 +85,54 @@ export class JdeForm {
     if (!response.ok()) throw new Error(`JDE action returned HTTP ${response.status()}.`);
     const failure = await response.finished();
     if (failure) throw failure;
-    await this.waitForIdle();
-    await new JdeMessageProcessor(this).abortOnErrors('complete JDE submission');
+    await this.wait_for_idle();
+    await new JdeMessageProcessor(this).abort_on_errors('complete JDE submission');
   }
 
-  async fillField(name: string, value: string) {
-    await this.fillControl(this.formField(name), value);
+  /** Fill a header field and trigger JDE field-exit validation. */
+  async fill_field(name: string, value: string) {
+    await this.fill_control(this.form_field(name), value);
   }
 
-  async fillControl(field: Locator, value: string) {
-    await this.waitForIdle();
+  /** Fill and Tab out of a control, allowing dependent fields to update before returning. */
+  async fill_control(field: Locator, value: string) {
+    await this.wait_for_idle();
     await field.fill(value, { timeout: 30_000 });
     // JDE runs field-exit validation and dependent-field updates when focus leaves.
     await field.press('Tab', { timeout: 30_000 });
-    await this.waitForIdle();
-    await new JdeMessageProcessor(this).abortOnErrors('validate JDE field');
+    await this.wait_for_idle();
+    await new JdeMessageProcessor(this).abort_on_errors('validate JDE field');
   }
 
-  async verifyFieldVisible(name: string) {
+  /** Wait for a destination-specific field while checking loading and errors. */
+  async verify_field_visible(name: string) {
     // Use a field unique to the destination form to wait for an actual screen transition.
-    await this.loading.waitForReady(this.formField(name), `Wait for field ${name}`, this.frame);
+    await this.loading.wait_for_ready(this.form_field(name), `Wait for field ${name}`, this.frame);
   }
 
-  async readField(name: string) {
-    await this.verifyFieldVisible(name);
+  /** Wait for the header field and return its value without JDE padding. */
+  async read_field(name: string) {
+    await this.verify_field_visible(name);
     // JDE pads fields such as business units; callers should receive the usable value.
-    return (await this.formField(name).inputValue()).trim();
+    return (await this.form_field(name).inputValue()).trim();
   }
 
-  async verifyFieldValue(name: string, value: string) {
+  /** Assert the live field value, allowing surrounding JDE padding. */
+  async verify_field_value(name: string, value: string) {
     const escaped = value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    await expect(this.formField(name)).toHaveValue(new RegExp(`^\\s*${escaped}\\s*$`));
+    await expect(this.form_field(name)).toHaveValue(new RegExp(`^\\s*${escaped}\\s*$`));
   }
 
-  async isFieldVisible(name: string) {
+  /** Probe field visibility without waiting; suitable for destination polling. */
+  async is_field_visible(name: string) {
     // This is a snapshot probe for polling callbacks, rather than a wait/assertion.
-    return this.formField(name).isVisible();
+    return this.form_field(name).isVisible();
   }
 
-  async readFormTitle() {
+  /** Read normalized form titles; a navigation interruption leaves this poll unreadable. */
+  async read_form_title() {
     // Snapshot reads must return an empty title during a transition, not wait on a missing node.
-    const titles = await this.frame.locator(jdeLocators.formHeading).allTextContents().catch(error => {
+    const titles = await this.frame.locator(jde_locators.form_heading).allTextContents().catch(error => {
       if (/Execution context was destroyed|Frame was detached|frame was detached/.test(String(error))) return [];
       throw error;
     });
@@ -129,7 +140,7 @@ export class JdeForm {
   }
 
   /** Match a record's own cells, excluding JDE's enclosing layout-table rows. */
-  rowsMatchingCells(values: string[]) {
+  rows_matching_cells(values: string[]) {
     let rows = this.frame.getByRole('row');
     for (const value of values) {
       const escaped = value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -140,11 +151,11 @@ export class JdeForm {
   }
 
   /** Activate the record itself before checking its row selector. */
-  async selectRow(row: Locator, cellValue: string) {
-    await expect(row, `Wait for one record containing ${cellValue}`).toHaveCount(1, { timeout: 60_000 });
-    const escaped = cellValue.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  async select_row(row: Locator, cell_value: string) {
+    await expect(row, `Wait for one record containing ${cell_value}`).toHaveCount(1, { timeout: 60_000 });
+    const escaped = cell_value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const cell = row.locator(':scope > td').filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) });
-    await expect(cell, `Find the record cell ${cellValue}`).toHaveCount(1);
+    await expect(cell, `Find the record cell ${cell_value}`).toHaveCount(1);
     await this.act(() => cell.click({ timeout: 15_000 }));
     // P43070 exposes an unnamed checkbox; scoping to the data row also excludes Select All.
     const checkbox = row.getByRole('checkbox');
@@ -154,17 +165,18 @@ export class JdeForm {
     await expect(checkbox).toBeChecked({ timeout: 15_000 });
   }
 
-  formField(name: string) {
+  /** Locate an exact header textbox while excluding same-named QBE filters. */
+  form_field(name: string) {
     // JDE query-by-example inputs can share the header field's accessible name.
     // Excluding qbe inputs preserves strict matching without choosing an arbitrary first match.
     return this.frame.getByRole('textbox', { name, exact: true })
-      .and(this.frame.locator(jdeLocators.formTextField));
+      .and(this.frame.locator(jde_locators.form_text_field));
   }
 }
 
 /** Page-level equivalent of JdeForm for Data Browser's separate windows. */
 export class JdePopupForm {
-  readonly errorAllowance = undefined;
+  readonly error_allowance = undefined;
   readonly frame: Page;
   readonly messages: JdeMessageProcessor;
   private readonly loading: LoadingPage;
@@ -175,21 +187,24 @@ export class JdePopupForm {
     this.messages = new JdeMessageProcessor(this);
   }
 
-  async waitForIdle() { await this.loading.waitForIdle(); }
+  /** Wait for current loading indicators; each action needs a fresh check. */
+  async wait_for_idle() { await this.loading.wait_for_idle(); }
 
+  /** Run a control action between idle checks and stop on reported JDE errors. */
   async act(action: () => Promise<unknown>) {
-    await this.waitForIdle();
+    await this.wait_for_idle();
     await action();
-    await this.waitForIdle();
-    await this.messages.abortOnErrors('Data Browser action');
+    await this.wait_for_idle();
+    await this.messages.abort_on_errors('Data Browser action');
   }
 
-  async submitButton(name: string, description?: string) {
+  async submit_button(name: string, description?: string) {
     await this.act(() => this.frame.getByRole('button', { name, description, exact: true }).click());
   }
 
+  /** Run a read-only popup query and require its HTTP response and error checks. */
   async query(name: string) {
-    await this.waitForIdle();
+    await this.wait_for_idle();
     const [response] = await Promise.all([
       this.frame.waitForResponse(response => response.request().method() === 'POST'
         && /\/jde\/.*\.mafService/.test(response.url()), { timeout: 30_000 }),
@@ -198,8 +213,8 @@ export class JdePopupForm {
     if (!response.ok()) throw new Error(`Data Browser query returned HTTP ${response.status()}.`);
     const failure = await response.finished();
     if (failure) throw failure;
-    await this.waitForIdle();
-    await this.messages.abortOnErrors('Data Browser query');
+    await this.wait_for_idle();
+    await this.messages.abort_on_errors('Data Browser query');
   }
 }
 
@@ -207,34 +222,36 @@ export class JdePopupForm {
 export class DataBrowserForm extends LoadingPage {
   constructor(page: Page) { super(page); }
 
-  async prepareTableMode() {
+  /** Select Data Browser table mode before accepting a table name. */
+  async prepare_table_mode() {
     const table = this.page.locator('#table');
-    await this.waitForReady(table, 'Wait for Data Browser table mode');
+    await this.wait_for_ready(table, 'Wait for Data Browser table mode');
     await table.check({ timeout: 30_000 });
-    await this.verifyReady();
+    await this.verify_ready();
   }
 
-  async verifyReady() {
+  /** Require an open Data Browser popup in table mode with a blank table name. */
+  async verify_ready() {
     if (this.page.isClosed()) throw new Error('The third-session Data Browser popup is closed.');
-    await this.waitForReady(this.page.locator('#tableName'), 'Wait for Data Browser table-name input');
+    await this.wait_for_ready(this.page.locator('#tableName'), 'Wait for Data Browser table-name input');
     await expect(this.page.locator('#table')).toBeChecked();
     await expect(this.page.locator('#tableName'), 'Leave Table Name blank until a future query').toHaveValue('');
   }
 }
 
 export interface BatchReportOptions {
-  selectionSubmit?: 'button';
-  submitSelection?: (form: JdeForm) => Promise<void>;
-  selectionReady?: (form: JdeForm) => Promise<boolean>;
-  prepareSelection?: (form: JdeForm, messages: JdeMessageProcessor) => Promise<void>;
+  selection_submit?: 'button';
+  submit_selection?: (form: JdeForm) => Promise<void>;
+  selection_ready?: (form: JdeForm) => Promise<boolean>;
+  prepare_selection?: (form: JdeForm, messages: JdeMessageProcessor) => Promise<void>;
   /** Prepare output concurrently, but wait here before submitting the report. */
-  beforeSubmit?: () => Promise<void>;
+  before_submit?: () => Promise<void>;
   /** Follow distinct output forms rather than replaying a recorded number of OK clicks. */
-  maxOutputForms?: number;
+  max_output_forms?: number;
 }
 
 /** JDE option text uses nonbreaking spaces; compare the same normalized label used for discovery. */
-export async function verifyReportField(option: Locator, field: RegExp | string, message: string) {
+export async function verify_report_field(option: Locator, field: RegExp | string, message: string) {
   const expected = typeof field === 'string' ? field.replace(/\s+/g, ' ').trim() : expect.stringMatching(field);
   await expect.poll(async () => (await option.allTextContents()).map(label => label.replace(/\s+/g, ' ').trim()), {
     message,
@@ -249,12 +266,12 @@ export interface BatchCriterion {
   /** Multiple document/load numbers use the recorded List of Values literal dialog. */
   values?: readonly string[];
   /** Select the field by its table/alias label, since JDE reuses option values. */
-  selectField?: boolean;
+  select_field?: boolean;
   comparison?: string;
-  literalButton?: boolean;
+  literal_button?: boolean;
 }
 
-export function reportNumbers(values: readonly string[], description: string): string[] {
+export function report_numbers(values: readonly string[], description: string): string[] {
   const numbers = values.map(value => value.trim());
   if (!numbers.length || numbers.some(value => !/^\d+$/.test(value))
     || new Set(numbers.map(value => value.replace(/^0+(?=\d)/, ''))).size !== numbers.length) {
@@ -264,13 +281,13 @@ export function reportNumbers(values: readonly string[], description: string): s
 }
 
 /** Client-side literal editing only; never replay a report submission to recover this dialog. */
-export async function setLiteralList(form: JdeForm, messages: JdeMessageProcessor, values: readonly string[], context: string) {
-  const numbers = reportNumbers(values, context);
+export async function set_literal_list(form: JdeForm, messages: JdeMessageProcessor, values: readonly string[], context: string) {
+  const numbers = report_numbers(values, context);
   const list = form.frame.getByRole('tab', { name: 'List of Values', exact: true });
   const input = form.frame.locator('#LITtfList');
-  await messages.actionAndContinue(() => form.act(() => list.click()), () => input.isVisible(), `${context}: select List of Values`);
+  await messages.action_and_continue(() => form.act(() => list.click()), () => input.isVisible(), `${context}: select List of Values`);
   // JDE's entry editor is LITtfList, but the saved list is lowercase litList.
-  const captureValues = () => form.frame.locator('[id^="LIT"], #litList').filter({ visible: true }).evaluateAll(elements => {
+  const capture_values = () => form.frame.locator('[id^="LIT"], #litList').filter({ visible: true }).evaluateAll(elements => {
     if (document.readyState === 'loading') return undefined;
     const values: string[] = [];
     let readable = false;
@@ -288,27 +305,27 @@ export async function setLiteralList(form: JdeForm, messages: JdeMessageProcesso
     }
     return readable ? values : undefined;
   });
-  const readValues = async (): Promise<string[]> => {
-    let lastNavigationError: unknown;
+  const read_values = async (): Promise<string[]> => {
+    let last_navigation_error: unknown;
     try {
-      const values = await captureValues();
+      const values = await capture_values();
       if (values !== undefined) return values;
     } catch (error) {
-      if (!isJdeNavigationInterruption(error)) throw error;
-      lastNavigationError = error;
+      if (!is_jde_navigation_interruption(error)) throw error;
+      last_navigation_error = error;
     }
     let values: string[] | undefined;
     let failure: { error: unknown } | undefined;
     try {
       await expect.poll(async () => {
         try {
-          await form.waitForIdle();
-          await messages.abortOnErrors(`${context}: read literal list after navigation`);
-          values = await captureValues();
+          await form.wait_for_idle();
+          await messages.abort_on_errors(`${context}: read literal list after navigation`);
+          values = await capture_values();
           return values !== undefined;
         } catch (error) {
-          if (isJdeNavigationInterruption(error)) {
-            lastNavigationError = error;
+          if (is_jde_navigation_interruption(error)) {
+            last_navigation_error = error;
             return false;
           }
           failure = { error };
@@ -318,24 +335,24 @@ export async function setLiteralList(form: JdeForm, messages: JdeMessageProcesso
         message: `${context}: wait for a readable literal list after navigation` }).toBe(true);
     } catch (error) {
       throw new Error(`${context}: literal list remained unreadable; stopped without repeating Add or submitting the report.`, {
-        cause: lastNavigationError ?? error,
+        cause: last_navigation_error ?? error,
       });
     }
     if (failure) throw failure.error;
     if (values === undefined) throw new Error(`${context}: literal list could not be read.`);
     return values;
   };
-  if ((await readValues()).length) throw new Error(`${context}: List of Values contains existing entries; stopped rather than including unrequested records.`);
+  if ((await read_values()).length) throw new Error(`${context}: List of Values contains existing entries; stopped rather than including unrequested records.`);
   const added: string[] = [];
   for (const number of numbers) {
     await form.act(() => input.fill(number));
     await expect(input).toHaveValue(number);
     added.push(number);
-    await messages.actionAndContinue(() => form.clickButton('Add (Ctrl+Alt+A)'), async () =>
-      JSON.stringify(await readValues()) === JSON.stringify(added), `${context}: add ${number}`);
-    await expect.poll(readValues, { message: `${context}: verify only the requested list entries` }).toEqual(added);
+    await messages.action_and_continue(() => form.click_button('Add (Ctrl+Alt+A)'), async () =>
+      JSON.stringify(await read_values()) === JSON.stringify(added), `${context}: add ${number}`);
+    await expect.poll(read_values, { message: `${context}: verify only the requested list entries` }).toEqual(added);
   }
-  await messages.actionAndContinue(() => form.clickButton('OK (Ctrl+Alt+O)'), () => input.isHidden(), `${context}: save List of Values`);
+  await messages.action_and_continue(() => form.click_button('OK (Ctrl+Alt+O)'), () => input.isHidden(), `${context}: save List of Values`);
 }
 
 /** One report submission, with explicit literal and output-form destinations. */
@@ -348,6 +365,7 @@ export class BatchReport {
     this.messages = new JdeMessageProcessor(this.form);
   }
 
+  /** Select the configured version, apply verified criteria and await submission acknowledgement; close by default. */
   async run(config: { application: string; program: string; version: string }, criteria: BatchCriterion[], close = true,
     options: BatchReportOptions = {}) {
     const started = Date.now();
@@ -357,61 +375,62 @@ export class BatchReport {
     })) {
       throw new Error('A batch report requires its version and identified data-selection criteria.');
     }
-    for (const criterion of criteria) if (criterion.values) reportNumbers(criterion.values, 'Report List of Values');
-    const programField = this.form.frame.getByRole('textbox', { name: 'Program ID', exact: true });
-    await this.form.waitForIdle();
-    await this.messages.abortOnErrors(`open ${config.program} batch versions`);
-    if (!(await programField.isVisible())) await new FastpathPage(this.page).navigateTo(config.application, programField);
+    for (const criterion of criteria) if (criterion.values) report_numbers(criterion.values, 'Report List of Values');
+    const program_field = this.form.frame.getByRole('textbox', { name: 'Program ID', exact: true });
+    await this.form.wait_for_idle();
+    await this.messages.abort_on_errors(`open ${config.program} batch versions`);
+    if (!(await program_field.isVisible())) await new FastpathPage(this.page).navigate_to(config.application, program_field);
     else console.info(`[Batch Report] Reusing Batch Versions for ${config.program} / ${config.version}.`);
-    await this.form.fillField('Program ID', config.program);
-    const versionFilter = this.form.frame.getByRole('textbox', { name: 'Version', exact: true });
-    await this.form.act(() => versionFilter.fill(config.version));
-    await this.messages.checkAction(() => this.form.act(() => versionFilter.press('Enter')), `find ${config.program} version`);
-    await expect(programField, 'Verify the current report program after finding its version').toHaveValue(config.program);
-    await expect(versionFilter, 'Verify the current report version').toHaveValue(config.version);
-    await this.form.selectRow(this.form.rowsMatchingCells([config.version]), config.version);
+    await this.form.fill_field('Program ID', config.program);
+    const version_filter = this.form.frame.getByRole('textbox', { name: 'Version', exact: true });
+    await this.form.act(() => version_filter.fill(config.version));
+    await this.messages.check_action(() => this.form.act(() => version_filter.press('Enter')), `find ${config.program} version`);
+    await expect(program_field, 'Verify the current report program after finding its version').toHaveValue(config.program);
+    await expect(version_filter, 'Verify the current report version').toHaveValue(config.version);
+    await this.form.select_row(this.form.rows_matching_cells([config.version]), config.version);
     const selection = this.form.frame.getByRole('checkbox', { name: 'Data Selection', exact: true });
-    await this.messages.actionAndContinue(() => this.form.clickButton('Select (Ctrl+Alt+S)'),
+    await this.messages.action_and_continue(() => this.form.click_button('Select (Ctrl+Alt+S)'),
       () => selection.isVisible(), `select ${config.program} version`);
     await this.form.act(() => selection.check());
     await expect(selection).toBeChecked();
-    const firstRow = typeof criteria[0].row === 'number' ? criteria[0].row : criteria[0].row[0];
-    await this.messages.actionAndContinue(
-      () => options.submitSelection ? options.submitSelection(this.form) : options.selectionSubmit === 'button'
-        ? this.form.clickButton('Submit (Ctrl + Shift + U)')
+    const first_row = typeof criteria[0].row === 'number' ? criteria[0].row : criteria[0].row[0];
+    await this.messages.action_and_continue(
+      () => options.submit_selection ? options.submit_selection(this.form) : options.selection_submit === 'button'
+        ? this.form.click_button('Submit (Ctrl + Shift + U)')
         : this.form.act(() => this.form.frame.locator('a').filter({ hasText: /^Submit$/ }).click()),
-      () => options.selectionReady ? options.selectionReady(this.form)
-        : this.form.frame.locator(`#RightOperand${firstRow}`).isVisible(), `open ${config.program} data selection`);
-    await options.prepareSelection?.(this.form, this.messages);
-    const resolved = await this.resolveCriteria(criteria);
-    for (const criterion of resolved) await this.setCriterion(criterion);
-    if (options.maxOutputForms !== undefined) {
-      await options.beforeSubmit?.();
-      await this.submitOutputForms(programField, config.program, options.maxOutputForms);
+      () => options.selection_ready ? options.selection_ready(this.form)
+        : this.form.frame.locator(`#RightOperand${first_row}`).isVisible(), `open ${config.program} data selection`);
+    await options.prepare_selection?.(this.form, this.messages);
+    const resolved = await this.resolve_criteria(criteria);
+    for (const criterion of resolved) await this.set_criterion(criterion);
+    if (options.max_output_forms !== undefined) {
+      await options.before_submit?.();
+      await this.submit_output_forms(program_field, config.program, options.max_output_forms);
     } else {
-      const printer = this.form.formField('Printer Name');
-      await this.messages.actionAndContinue(() => this.form.clickButton('OK (Ctrl+Alt+O)'),
+      const printer = this.form.form_field('Printer Name');
+      await this.messages.action_and_continue(() => this.form.click_button('OK (Ctrl+Alt+O)'),
         () => printer.isVisible(), `prepare ${config.program} output`);
-      await options.beforeSubmit?.();
+      await options.before_submit?.();
       // Recheck loading and errors after waiting for a dependency in another session.
-      await this.messages.actionAndContinue(() => this.form.clickButton('OK (Ctrl+Alt+O)'),
-        () => programField.isVisible(), `submit ${config.program}`);
+      await this.messages.action_and_continue(() => this.form.click_button('OK (Ctrl+Alt+O)'),
+        () => program_field.isVisible(), `submit ${config.program}`);
     }
-    if (close) await this.form.closeApplication(programField);
+    if (close) await this.form.close_application(program_field);
     console.info(`[Batch Report] ${config.program} / ${config.version}: submission acknowledged in ${Date.now() - started}ms; Batch Versions ${close ? 'closed' : 'kept open'}.`);
-    return { program: config.program, version: config.version, submissionAcknowledged: true as const };
+    return { program: config.program, version: config.version, submission_acknowledged: true as const };
   }
 
-  private async outputSnapshot() {
+  /** Capture visible output headings and controls together so navigation cannot mix forms. */
+  private async output_snapshot() {
     try {
-      return await this.form.frame.locator('body').evaluateAll((bodies, headingSelector) => {
+      return await this.form.frame.locator('body').evaluateAll((bodies, heading_selector) => {
         const body = bodies[0];
         if (!body || document.readyState === 'loading') return undefined;
         const visible = (element: Element) => {
           const rect = element.getBoundingClientRect();
           return rect.width > 0 && rect.height > 0 && getComputedStyle(element).visibility !== 'hidden';
         };
-        const heading = Array.from(body.querySelectorAll(headingSelector)).filter(visible)
+        const heading = Array.from(body.querySelectorAll(heading_selector)).filter(visible)
           .map(element => element.textContent || '').join(' ').replace(/\s+/g, ' ').trim();
         const controls = Array.from(body.querySelectorAll('input:not([type="hidden"]), select, textarea, button, [role="button"]')).filter(visible);
         const ok = controls.find(element => {
@@ -423,18 +442,19 @@ export class BatchReport {
         const fields = controls.filter(element => element === ok || element.matches('select, textarea, input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"])'))
           .map(element => [element.tagName, element.id, element.getAttribute('name'), element.getAttribute('type')]);
         return { heading, key: JSON.stringify([heading, fields]) };
-      }, jdeLocators.reportHeading);
+      }, jde_locators.report_heading);
     } catch (error) {
-      if (isJdeNavigationInterruption(error)) return undefined;
+      if (is_jde_navigation_interruption(error)) return undefined;
       throw error;
     }
   }
 
-  private outputReader() {
-    let previous: Awaited<ReturnType<BatchReport['outputSnapshot']>>;
+  /** Require a stable output identity before allowing another OK action. */
+  private output_reader() {
+    let previous: Awaited<ReturnType<BatchReport['output_snapshot']>>;
     let since = 0;
     return async () => {
-      const current = await this.outputSnapshot();
+      const current = await this.output_snapshot();
       if (!current || current.key !== previous?.key) {
         previous = current;
         since = Date.now();
@@ -444,18 +464,19 @@ export class BatchReport {
     };
   }
 
-  private async submitOutputForms(inquiry: Locator, program: string, limit: number) {
+  /** Advance distinct output forms within the submission limit; never replay an unsettled OK. */
+  private async submit_output_forms(inquiry: Locator, program: string, limit: number) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 10) throw new Error('Invalid report output form limit.');
     const submitted = new Set<string>();
     while (!(await inquiry.isVisible())) {
-      const readBefore = this.outputReader();
-      let before: Awaited<ReturnType<BatchReport['outputSnapshot']>>;
+      const read_before = this.output_reader();
+      let before: Awaited<ReturnType<BatchReport['output_snapshot']>>;
       let failure: { error: unknown } | undefined;
       await expect.poll(async () => {
         try {
-          await this.form.waitForIdle();
-          await this.messages.abortOnErrors(`read ${program} output`);
-          before = await readBefore();
+          await this.form.wait_for_idle();
+          await this.messages.abort_on_errors(`read ${program} output`);
+          before = await read_before();
           return before !== undefined;
         } catch (error) {
           failure = { error };
@@ -468,17 +489,18 @@ export class BatchReport {
       }
       const current = before;
       submitted.add(current.key);
-      const readAfter = this.outputReader();
+      const read_after = this.output_reader();
       console.info(`[Batch Report] ${program}: submitting "${current.heading}".`);
-      await this.messages.actionAndContinue(() => this.form.clickButton('OK (Ctrl+Alt+O)'), async () => {
+      await this.messages.action_and_continue(() => this.form.click_button('OK (Ctrl+Alt+O)'), async () => {
         if (await inquiry.isVisible()) return true;
-        const after = await readAfter();
+        const after = await read_after();
         return after !== undefined && after.key !== current.key;
       }, `advance ${program} output`);
     }
   }
 
-  private async resolveCriteria(criteria: BatchCriterion[]) {
+  /** Resolve every field binding before editing literals, rejecting missing or ambiguous operands. */
+  private async resolve_criteria(criteria: BatchCriterion[]) {
     const labels = criteria.some(c => typeof c.row !== 'number')
       ? await this.form.frame.locator('select[id^="LeftOperand"]').evaluateAll(selects => selects.map(element => {
         const select = element as HTMLSelectElement;
@@ -486,7 +508,7 @@ export class BatchReport {
       })) : [];
     const resolved = criteria.map(criterion => {
       if (typeof criterion.row === 'number') return { ...criterion, row: criterion.row };
-      if (criterion.selectField) throw new Error('Choose field headings before binding report criteria by label.');
+      if (criterion.select_field) throw new Error('Choose field headings before binding report criteria by label.');
       const candidates = labels.filter(label => (criterion.row as readonly number[]).includes(label.row));
       const matches = candidates.filter(label => typeof criterion.field === 'string'
         ? label.field === criterion.field : criterion.field.test(label.field));
@@ -497,9 +519,10 @@ export class BatchReport {
     return resolved.sort((a, b) => a.row - b.row);
   }
 
-  private async setCriterion(criterion: Omit<BatchCriterion, 'row'> & { row: number }) {
+  /** Set a verified criterion literal or value list without changing unrelated defaults. */
+  private async set_criterion(criterion: Omit<BatchCriterion, 'row'> & { row: number }) {
     const left = this.form.frame.locator(`#LeftOperand${criterion.row}`);
-    if (criterion.selectField) {
+    if (criterion.select_field) {
       const options = await left.locator('option').evaluateAll(elements => elements.map((element, index) => ({
         index, label: (element.textContent || '').replace(/\s+/g, ' ').trim(),
       })));
@@ -511,18 +534,18 @@ export class BatchReport {
       await this.form.act(() => left.selectOption({ index: matches[0].index }));
       console.info(`[Batch Report] Criterion ${criterion.row}: selected ${matches[0].label}.`);
     }
-    await verifyReportField(left.locator('option:checked'), criterion.field, `Verify criterion ${criterion.row} before replacing its literal`);
+    await verify_report_field(left.locator('option:checked'), criterion.field, `Verify criterion ${criterion.row} before replacing its literal`);
     const comparison = this.form.frame.locator(`#Comparison${criterion.row}`);
     if (criterion.comparison !== undefined) await this.form.act(() => comparison.selectOption(criterion.comparison!));
     await expect(comparison, 'Require equality for each scoped report criterion').toHaveValue('0');
     const operand = this.form.frame.locator(`#RightOperand${criterion.row}`);
     const literal = this.form.frame.locator('#LITtf');
     const multiple = criterion.values !== undefined && criterion.values.length > 1;
-    await this.messages.actionAndContinue(() => this.form.act(() => operand.selectOption('Literal')),
+    await this.messages.action_and_continue(() => this.form.act(() => operand.selectOption('Literal')),
       () => multiple ? this.form.frame.getByRole('tab', { name: 'List of Values', exact: true }).isVisible()
         : literal.isVisible(), `open report criterion ${criterion.row} literal`);
     if (multiple && criterion.values) {
-      await setLiteralList(this.form, this.messages, criterion.values, `report criterion ${criterion.row}`);
+      await set_literal_list(this.form, this.messages, criterion.values, `report criterion ${criterion.row}`);
       await expect.poll(async () => {
         const selected = await operand.locator('option:checked').evaluateAll(options => options.map(option => ({
           text: option.textContent || '', value: (option as HTMLOptionElement).value,
@@ -534,11 +557,11 @@ export class BatchReport {
       return;
     }
     // Blank F4981 flags and original type are valid literals, distinct from missing cells.
-    const literalValue = criterion.value === '' ? ' ' : criterion.value;
-    await this.form.act(() => literal.fill(literalValue));
-    await expect(literal).toHaveValue(literalValue);
-    await this.messages.actionAndContinue(() => criterion.literalButton
-      ? this.form.clickButton('OK (Ctrl+Alt+O)') : this.form.act(() => literal.press('Enter')),
+    const literal_value = criterion.value === '' ? ' ' : criterion.value;
+    await this.form.act(() => literal.fill(literal_value));
+    await expect(literal).toHaveValue(literal_value);
+    await this.messages.action_and_continue(() => criterion.literal_button
+      ? this.form.click_button('OK (Ctrl+Alt+O)') : this.form.act(() => literal.press('Enter')),
       () => literal.isHidden(), `save report criterion ${criterion.row} literal`);
     if (criterion.value) await expect(operand).toHaveValue(criterion.value);
     else await expect(operand.locator('option:checked')).toHaveText(/^\s*Blank\s*$/i);

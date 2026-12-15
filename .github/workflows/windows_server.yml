@@ -1,0 +1,26 @@
+name: Windows server simulation package
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows_server:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run api_test
+      - run: npm run windows_server_build
+      - run: npm run windows_server_test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: otc_windows_server_simulation_x64_${{ github.sha }}
+          path: release/otc_windows_server.zip
+          retention-days: 7
+          if-no-files-found: error

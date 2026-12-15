@@ -11,5 +11,5 @@
     "noEmit": true
   },
   "include": ["src/**/*.ts", "tests/**/*.ts", "playwright*.config.ts"],
-  "exclude": ["node_modules", "test-results", "playwright-report"]
+  "exclude": ["node_modules", "test_results", "test-results", "playwright_report", "playwright-report"]
 }
