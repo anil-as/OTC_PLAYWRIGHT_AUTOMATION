@@ -4,6 +4,8 @@
   "description": "This is a JDE automation framework using Playwright",
   "main": "index.js",
   "scripts": {
+    "heal:check": "node scripts/healer/check.cjs",
+    "heal:test": "node --test scripts/healer/check.test.cjs",
     "test": "playwright test -g @workflow",
     "test:selection": "playwright test -g @selection",
     "test:load": "playwright test -g @load-process",

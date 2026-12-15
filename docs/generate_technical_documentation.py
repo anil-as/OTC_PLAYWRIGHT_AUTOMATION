@@ -156,9 +156,9 @@ paragraph('Use the links below to navigate. Headings are also available in Word�
 heading('1. Project overview and execution model', newpage=True)
 paragraph('The project automates a domestic order-to-cash sequence in JD Edwards EnterpriseOne using TypeScript and Playwright. The primary runnable path creates a sales order, prepares stock, releases holds, builds and confirms a load, then submits freight, invoicing and sales-update reports. The implemented sequence ends with Sales Update submission; it does not include cash receipt, customer payment or an independent accounting reconciliation.')
 table(['Layer', 'Responsibility', 'Primary source'], [
-    ['Live runner', 'Tagged TypeScript test entry points and 15-step orchestration', 'tests/OTC/48/00_OTC48_FULL_WORKFLOW.test.ts'],
+    ['Live runner', 'Tagged TypeScript entry points; full test calls runWorkflowBatch', 'tests/OTC/48/00_OTC48_FULL_WORKFLOW.test.ts'],
     ['Business pages', 'Step-specific fields, actions and success conditions', 'src/pages/OTC/48/02_… through 15_…'],
-    ['Workflow coordination', 'Allocation/preference order and invoice dependency gates', 'src/workflows/OTC/48/freightReports.ts'],
+    ['Workflow coordination', 'Batch process barriers, result propagation and report dependency gates', 'src/workflows/OTC/48/batch.ts and freightReports.ts'],
     ['Reusable foundation', 'Forms, virtualized grids, selectors and sessions', 'src/common/{form,grid,locators,session}.ts'],
     ['Shared utilities', 'Loading, messages, Excel, dates, stock preparation and navigation', 'src/utils/'],
     ['Configuration', 'Active applications, versions, limits and workbook selection', 'src/config/OTC/48.config.ts'],
@@ -169,6 +169,40 @@ paragraph('The root playwright.config.ts discovers the TypeScript workflow file.
 heading('1.1 Technology and installation assumptions', 2)
 table(['Component', 'Declared dependency or behavior'], [(k, v) for k, v in package['devDependencies'].items()], [3500, 5860])
 paragraph('Dependencies above come from package.json and are declarations, not a claim about future latest releases. package-lock.json controls reproducible installation. The reviewed workstation reports Node v26.13.0 and npm 11.20.0. Use a Node runtime supporting process.loadEnvFile and the installed dependency engine requirements; TypeScript targets ES2022.')
+
+heading('1.2 Feature files, generated tests and the custom full workflow', 2)
+paragraph('The existing OTC48 feature files alone cannot automatically recreate the custom full workflow. They describe business intent; the maintained TypeScript implementation supplies session ownership, current order/load data, concurrency, readiness barriers and failure handling. Generating a test entry point is different from generating this business orchestration.', 'Callout')
+table(['Artifact', 'Role and generation boundary'], [
+    ['.feature file', 'Given/When/Then describes expected business behavior. A feature tag alone does not create a root Playwright test or npm command.'],
+    ['.step.ts definition', 'Maps a scenario sentence to implementation code and scenario state. The mapped implementation must exist; a generator cannot infer missing business rules.'],
+    ['Page / shared helper', 'Performs UI actions, validates fields, handles loading/messages and checks acknowledged destinations.'],
+    ['Workflow TypeScript', 'Coordinates pages and sessions, propagates results and enforces cross-process dependencies. This remains explicitly maintained code.'],
+    ['Generated BDD test (possible future integration)', 'An executable adapter that invokes implemented steps. It does not independently design the OTC48 process or replace its orchestration.'],
+], [2900, 6460])
+paragraph('Current execution: npm command → root playwright.config.ts → tagged TypeScript test → pages/workflows → shared helpers → JDE. The full @workflow test calls runWorkflowBatch in batch.ts. The installed BDD dependencies and existing features do not constitute an active feature-generation pipeline.')
+paragraph('Possible future execution: feature → configured BDD generation → generated test → step definition → existing workflow/pages. A full-workflow scenario could call the existing orchestrator. This is an architectural option, not functionality enabled by this documentation update. It must preserve the root live configuration, tags, isolated outputs and all dependency gates.')
+paragraph('Do not generate a sequence of independent process tests and assume it is equivalent to the full workflow: independent tests do not automatically share authenticated pages, newly created identifiers, preparation state or acknowledgement barriers. Editing feature wording also does not change the current root TypeScript execution path automatically.')
+heading('1.3 Core workflow decisions that must survive any refactoring', 2)
+bullets([
+    'Batch selection and ordering: the full runner reads selected Excel cases, executes each process across those cases before advancing, and retains each case’s returned order/load association. batch.ts owns these barriers and uses grouped report submissions where implemented.',
+    'Inventory and readiness: aggregate demand, compare On Hand, perform one availability pass, save required additions and deduplicate lot-hold removal. Detail entry may start for a ready lot; final order submission still waits for all preparation.',
+    'Session ownership: independent browser contexts isolate concurrent work. The optional inventory third session begins only after the third distinct new lot is discovered. Session lifecycle and background order-hold release remain orchestration responsibilities, not feature-generation behavior.',
+    'Result propagation: later processes use acknowledged current order/load identifiers, never recording sample numbers. A standalone process instead requires operator-supplied existing records at the correct business stage.',
+    'Report dependencies: obtain real matching F4981 inputs after Freight Update; acknowledge Allocation before starting Preference; gate final domestic-print submission on Invoice Edit acknowledgement and closure; run Sales Update after the invoice submissions.',
+    'Concurrency and cleanup: overlap only independent work and await all started operations, including failure paths. Keep Batch Versions open only where the chain owns its reuse; do not reuse old criteria.',
+    'Transaction safety: destination-specific checks establish acknowledgement. Retry bounded navigation reads or permitted read-only inquiries, never an uncertain business submission. A failed test does not roll back JDE changes.',
+    'Evidence boundaries: report acknowledgement is not background-job completion; Confirm Load return is not a verified final status; prepared stock is initial On Hand plus acknowledged additions, not a fresh measurement.',
+])
+heading('1.4 Turning a Playwright recording into a supported process', 2)
+paragraph('A recording is evidence of screens, fields and actions for one observed path. It does not establish every business prerequisite, warning path, concurrency rule or successful-save condition. AI-assisted authoring can draft the missing files, but that is implementation work requiring review and validation, not deterministic feature-to-workflow generation.')
+steps([
+    'Identify the process, required existing records, input sources, destination forms and expected acknowledgement. Resolve business rules not established by the recording against the existing workflow and operator requirements.',
+    'Keep the original recording under the matching numbered process. Replace sample order/load values with runtime inputs or returned workflow results; keep active program IDs and versions in 48.config.ts.',
+    'Implement or extend the matching page using the four shared foundation modules and shared loading/message handlers. Add explicit completion checks and preserve no-replay behavior.',
+    'Write business-readable feature scenarios and matching step definitions. Keep page actions reusable by the tagged TypeScript entry points.',
+    'Integrate the process into batch.ts or freightReports.ts as appropriate, preserving data associations, session ownership, prerequisite gates and failure cleanup. Add a standalone tagged entry point only when its required inputs and dependencies are defined.',
+    'Run type checking and relevant simulated regressions. Review live command discovery and validate against JDE only as authorized; a recording or generated file alone is not proof of correct execution.',
+])
 
 heading('2. Shared foundations and transition handling', newpage=True)
 table(['Foundation', 'Important responsibilities'], [
@@ -206,18 +240,19 @@ paragraph('In the full workflow, main keeps Batch Versions open for 10 → 11 �
 paragraph('Every report replaces Program ID and Version, performs the query and verifies the live values. Data selection is rebuilt for that report; earlier literals are not cached. Logs show reuse/closure and elapsed milliseconds. Four intermediate close/relaunch pairs are avoided, but server responses, validations and required dependencies still consume time. The code does not yet provide uniform internal-action timing for all 15 steps.')
 
 heading('4. Configuration, setup and test data', newpage=True)
-steps(['Install the locked project dependencies from the repository root with npm ci.', 'Install the Chromium browser used by the root project with npx playwright install chromium.', 'Copy .env.example to .env and provide the local JDE URL and authorized credentials. Do not put passwords in features or workbook cells.', 'Select the workbook and TestNo; verify the case-sensitive worksheet contracts below.', 'Check TypeScript, then local regressions. Choose a live command only after its order/load prerequisites are satisfied.'])
-code('npm ci\nnpx playwright install chromium\nCopy-Item .env.example .env\nnpm run typecheck')
+steps(['Install the locked project dependencies from the repository root with npm ci.', 'Install the Chromium browser used by the root project with npx playwright install chromium.', 'Configure the local .env with the JDE URL and authorized credentials, or supply environment variables. Preserve any existing .env; do not put passwords in features or workbook cells.', 'Select the workbook and case selection; verify the case-sensitive worksheet contracts below.', 'Check TypeScript, then local regressions. Choose a live command only after its order/load prerequisites are satisfied.'])
+code('npm ci\nnpx playwright install chromium\nnpm run typecheck')
 table(['Setting', 'Use'], [
     ['JDE_URL', 'Target environment login URL; defaults to the recorded development URL when not set.'],
     ['JDE_USER_ID / JDE_PASSWORD', 'Required primary login pair.'],
     ['JDE_SECONDARY_USER_ID / JDE_SECONDARY_PASSWORD', 'Optional complete pair; both blank reuse primary credentials.'],
     ['JDE_THIRD_USER_ID / JDE_THIRD_PASSWORD', 'Optional complete pair for the temporary isolated session.'],
     ['OTC48_EXCEL_FILE', 'Workbook path; default tests/OTC/48/SalesOrderEntry.xlsx. Explicit relative paths resolve from the working directory.'],
-    ['OTC48_TEST_NO', 'Join key, default 1. One test invocation selects one TestNo; it does not automatically loop through every workbook case.'],
+    ['OTC48_TEST_NO', 'Single-case join key, default 1, used by standalone readers. Full workflow selection uses OTC48_TEST_NOS.'],
+    ['OTC48_TEST_NOS / OTC48_TEST_DATE / OTC48_TEST_DATE_COLUMN', 'Full-workflow case selection: TestNo list or all (default), optional date filter and date column (default RequestedDate). Preview with npm run test:selection.'],
     ['OTC48_LOAD_ACCEPTED_DATE', 'Optional MM/DD/YYYY acceptance date; otherwise today in Asia/Kolkata.'],
 ], [4300, 5060])
-paragraph('The root configuration loads .env when present. .env.example contains supported variable names. Browser contexts are isolated even when the same user credentials are reused. Login diagnostic text redacts credential values and masks form inputs in its screenshot.')
+paragraph('The root configuration loads .env when present. An .env.example template is not present in this checkout; use the setting tables and source input readers for supported names. Browser contexts are isolated even when the same user credentials are reused. Login diagnostic text redacts credential values and masks form inputs in its screenshot.')
 heading('4.1 Workbook contract', 2)
 table(['Sheet', 'Columns and cardinality'], [
     ['Header', 'Exactly one selected row: TestNo, BranchPlant, SoldTo, ShipTo, CustomerPO, RequestedDate, VehicleType, ModeOfTrn, CarrierNumber.'],
@@ -315,7 +350,8 @@ for number, title, program, session, inputs, actions, checks, command, sources i
 heading('6. Live test catalog and commands', newpage=True)
 paragraph('%d executable live tests were discovered in the root workflow file. Run commands from the project root. These commands can change JDE business data; an existing-order command requires the appropriate business stage, not merely a numeric identifier. Running npm test again creates a new workflow order; it is not a resume operation.' % len(live))
 commands = [
-('npm test', '@workflow', 'Full 15-step flow; selected workbook; creates a new order/load.'),
+('npm test', '@workflow', 'Full 15-step batch flow; creates orders/loads for selected workbook cases.'),
+('npm run test:selection', '@selection', 'Preview selected Excel cases without JDE transactions.'),
 ('npm run login', '@login', 'Authentication/dashboard check; no sales order creation.'),
 ('npm run sessions', '@sessions', 'Stock/session readiness; may create inventory adjustments or remove holds. Third session is conditional despite the historical test title.'),
 ('npm run sales', '@sales', 'Order creation with inventory preparation and password lookup; does not continue through the full load/report sequence.'),
@@ -341,9 +377,25 @@ paragraph('PowerShell environment example', 'Heading2')
 code("$env:OTC48_TEST_NO = '1'\n$env:OTC48_INVOICE_ORDER_NUMBER = '<existing-ready-order>'\nnpm run invoice-reports")
 paragraph('Replace placeholders with appropriate existing records. Do not copy order numbers from recordings. Worker concurrency runs separate tests; it does not increase the sessions inside one workflow and can create competing live transactions if applied indiscriminately.')
 
+heading('6.2 Runtime inputs for a particular process', 2)
+paragraph('Runtime inputs are already supported through environment variables read when a standalone command starts. The runner does not currently provide an interactive process menu or automatically prompt for missing inputs. The following PowerShell examples add terminal prompts without changing .env or the feature files; they are live submission commands, not previews.')
+paragraph('Process 10 only: supply an existing load; select the Excel case supplying Header.ShipTo. The command logs in and submits Freight Update; it does not first create an order or load.')
+code('$env:OTC48_FREIGHT_LOAD_NUMBER = Read-Host "Enter existing load number"\n$env:OTC48_TEST_NO = Read-Host "Enter Excel test number for Ship To"\nnpm run freight-update')
+paragraph('Process 15 only: supply an existing sales order whose prerequisite processes are ready.')
+code('$env:OTC48_SALES_UPDATE_ORDER_NUMBER = Read-Host "Enter existing sales order number"\nnpm run sales-update')
+paragraph('PowerShell environment values are inherited by the launched runner and take precedence over matching .env values. They remain in that terminal session until changed or removed. To clear the example inputs after use:')
+code('Remove-Item Env:OTC48_FREIGHT_LOAD_NUMBER -ErrorAction SilentlyContinue\nRemove-Item Env:OTC48_TEST_NO -ErrorAction SilentlyContinue\nRemove-Item Env:OTC48_SALES_UPDATE_ORDER_NUMBER -ErrorAction SilentlyContinue')
+table(['Execution mode', 'Input and dependency contract'], [
+    ['Full workflow', 'Select workbook cases; created order/load results flow between processes. Running it again is a new run, not a checkpoint resume.'],
+    ['Standalone process', 'Supply the existing identifier and any required workbook fields. Selection skips unrelated earlier processes, but the record must already satisfy business prerequisites.'],
+    ['Standalone process group', 'Required dependencies remain. print-invoice-domestic executes the Invoice Edit/print pair; test:load builds and approves a load.'],
+    ['Interactive launcher (not implemented)', 'Could ask for a process and only its required inputs, validate them and launch its existing tagged test through the root config. No such menu or new command is introduced here.'],
+], [2700, 6660])
+paragraph('Do not assume an arbitrary feature step can run independently. Steps that read current workflow state require that state to have been created or explicitly supplied through a supported standalone entry point. Processes 11 and 12 currently have no standalone root command. Runtime input support and BDD test generation are separate capabilities.')
+
 heading('7. Timeouts, outputs and troubleshooting', newpage=True)
 table(['Control', 'Current value / behavior'], [
-    ['Full workflow deadline', '900,000 ms (15 minutes), set on the @workflow test.'],
+    ['Full workflow deadline', '900,000 ms (15 minutes) multiplied by the number of selected cases, set on the @workflow test.'],
     ['Root default test deadline', '600,000 ms (10 minutes), applicable unless overridden.'],
     ['Root expect default', '15,000 ms; explicit business checks may override it.'],
     ['Shared loading wait', '60,000 ms with aggregated shell/application checks.'],
@@ -400,6 +452,21 @@ table(['Suite', 'Cases', 'Coverage focus'], [(name, len(items), summaries.get(na
 heading('8.1 Extension rules', 2)
 bullets(['Read AGENTS.md before making changes. Keep src/common restricted to its four foundation modules; place OTC-specific logic in pages/workflows.', 'Add active application IDs and versions to the step-ordered config. Add a matching numbered page, feature, step and recording for a new process.', 'Use current order/load identifiers from returned results. Verify selected rows and semantic fields before changing literals.', 'Reuse shared loaders and message checks with an explicit completion predicate. Preserve warning budgets and no-replay rules.', 'Add a meaningful local regression for new navigation/destination/error behavior. Run typecheck and relevant suites before live validation.', 'Keep .env and credential values out of shared artifacts. Treat business traces and workbook data as environment-sensitive.', 'Regenerate this document with python docs/generate_technical_documentation.py after changes. The generator uses Python standard libraries and Playwright --list only.'])
 
+heading('8.2 AI-assisted maintenance: implemented healer workflow', 2)
+paragraph('The project provides a custom maintenance agent in .github/agents/otc48-healer.agent.md and a regression validation harness in scripts/healer/check.cjs. This is an agent-assisted development workflow, not automatic live recovery. The agent diagnoses evidence and proposes code edits; the npm command only runs and checks simulated tests. No AI API key or new package is required by the harness. An AI-capable editor/agent supplies the model separately.')
+paragraph('In VS Code with custom-agent support, choose otc48-healer and provide the failing test, local evidence path and relevant simulated suite. Example request: Diagnose the supplied trailer/seal failure, preserve all business assertions, propose a minimal fix, and validate with npm run heal:check -- trailer-seal.spec.ts. In other editors, explicitly provide the agent instruction file as task context; editor discovery itself is not verified by command-line validation.')
+code('npm run heal:test\nnpm run heal:check -- healer-demo.spec.ts\nnpm run heal:check -- trailer-seal.spec.ts\nnpm run heal:check -- --all\nnpm run typecheck')
+paragraph('Use --all to check all available simulated regression suites, not to execute the live 15-step workflow. This mode continues after individual failures and has a 30-minute overall deadline; targeted checks stop at the first failure and have a two-minute deadline. Both modes use one worker, no retries and the same strict acceptance rules. Passing regressions does not establish complete coverage of every live business path.')
+table(['Control', 'Implemented behavior / boundary'], [
+    ['Explicit simulated scope', 'Accepts one existing basename directly inside tests/regression or --all; rejects live paths, traversal and extra CLI flags. Always uses the simulated regression config, one worker, no retries, forbid-only and a bounded run.'],
+    ['Evidence and acceptance', 'Writes JSON results, validation summary and retained failure traces under test-results/healer/<unique-id>. Rejects zero tests, skips, expected failures, retries, test/runner errors and missing reports.'],
+    ['Credential handling', 'Removes inherited JDE/OTC48 environment inputs and Playwright test/reporter overrides from the child process. Does not load .env through the regression config. This is not a network or OS sandbox; inspect simulated suites before running and never add live access to them.'],
+    ['Agent repair policy', 'At most three repair attempts; no live replay, skip/fixme, weakened assertions, arbitrary delay increases or business-submit retries. Preserve page ownership, warning budgets, session barriers and acknowledgement checks. Leave a reviewable diff and unresolved defects visible.'],
+    ['Demonstrated repair', 'A local HTML demo failed on obsolete #save-v1 while the snapshot showed Submit and zero submissions. The locator was changed to exact button role/name. The destination, exactly-one-submission and removed-button assertions remained unchanged. The agent-assisted repair is not performed autonomously by heal:check.'],
+])
+paragraph('The stock Playwright healer describes rerunning failing steps and can mark broken functionality as skipped. This custom workflow deliberately uses stricter project instructions and result checks. Do not replace it with an unrestricted run-all agent or overwrite it during stock agent generation. Official reference: https://playwright.dev/docs/test-agents')
+paragraph('Validation of the harness and local demo does not prove that arbitrary future repairs preserve business behavior, that an editor loaded the agent, or that live JDE succeeded. Review proposed changes; resolve uncertain business outcomes before any separately authorized live rerun.')
+
 heading('Appendix A. Exact live test titles', newpage=True)
 for idx, case in enumerate(live, 1):
     tags = next((tags for title, tags in live_meta if title == case['title']), 'See source')
@@ -421,7 +488,7 @@ table(['Source', 'Use'], [
     ['AGENTS.md', 'Project-specific engineering rules and active behavioral contracts.'],
     ['package.json / package-lock.json / tsconfig.json', 'Commands, dependency declarations/lock and strict TypeScript compiler scope.'],
     ['playwright.config.ts / tests/regression/playwright.config.ts', 'Separate live and simulated test discovery/output configuration.'],
-    ['.env.example / src/config/OTC/48.config.ts', 'Supported input names and active application/version/limit configuration.'],
+    ['src/config/OTC/48.config.ts / src/utils/excelReader.ts / root live tests', 'Supported input names and active application/version/limit configuration; local .env supplies private values.'],
     ['tests/OTC/48/00_OTC48_FULL_WORKFLOW.test.ts', 'Executable live case definitions, order of work and attachments.'],
     ['src/features/OTC/48/ / src/steps/ / src/pages/OTC/48/', 'Business-readable specifications, step mapping and UI/business implementation.'],
     ['src/common/ / src/utils/ / src/workflows/OTC/48/', 'Reusable foundations, shared operations and coordination.'],
