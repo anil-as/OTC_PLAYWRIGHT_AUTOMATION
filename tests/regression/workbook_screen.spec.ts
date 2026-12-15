@@ -6,14 +6,18 @@ import { create_api } from '../../src/api/app';
 import { sample_workbook } from '../../src/api/workbooks';
 
 const test = base.extend<{ workbook_service: string }>({
-  workbook_service: async ({}, use, test_info) => {
+  workbook_service: async ({ context }, use, test_info) => {
     const api = create_api({ data_directory: test_info.outputPath('service'), token: 'browser-test-token-not-a-real-credential' });
     api.server.listen(0, '127.0.0.1');
     await once(api.server, 'listening');
     const address = api.server.address();
     if (!address || typeof address === 'string') throw new Error('Missing local test server address.');
     try { await use(`http://127.0.0.1:${address.port}`); }
-    finally { await api.close(); }
+    finally {
+      // Chromium can retain speculative connections; release this test's client before its server.
+      try { await context.close(); }
+      finally { await api.close(); }
+    }
   },
 });
 
