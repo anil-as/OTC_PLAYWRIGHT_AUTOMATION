@@ -237,3 +237,24 @@ test('failed background verification blocks runs, keeps the vault and pauses unt
   assert.equal(checks,3);
   local.logout(); advance(60*60*1000); await local.verify_if_due(); assert.equal(checks,3);
 });
+
+
+test('selected runs validate every case and preserve inputs across an idempotent retry', async t => {
+  const calls = [];
+  const {request} = await fixture(t, async input => { calls.push(input); });
+  await request('/local/login', credentials);
+  const workbook_id = await upload(request);
+  const input = {workbook_id,selection:'1,3',confirm_live:true,steps:[8],runtime_inputs:[{test_no:'1',order_number:'123'}]};
+  const headers = {'Idempotency-Key':'selected_request_001'};
+  assert.equal((await request('/local/runs',input,headers)).status,400);
+  assert.equal(calls.length,1);
+  input.runtime_inputs.push({test_no:'3',order_number:'456'});
+  const started = await request('/local/runs',input,headers);
+  assert.equal(started.status,202);
+  assert.equal((await request('/local/runs',input,headers)).body.job.id,started.body.job.id);
+  assert.deepEqual(calls[1].input.steps,[8]);
+  assert.deepEqual(calls[1].input.runtime_inputs.map(row => row.order_number),['123','456']);
+  input.runtime_inputs[1].order_number = '789';
+  assert.equal((await request('/local/runs',input,headers)).status,409);
+  assert.equal(calls.length,2);
+});

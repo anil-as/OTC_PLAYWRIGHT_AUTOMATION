@@ -1,3 +1,4 @@
+import type { RunSelection } from '../workflows/otc/48/run_selection';
 import { DatabaseSync } from 'node:sqlite';
 
 export interface WorkbookRecord {
@@ -9,7 +10,7 @@ export interface WorkbookRecord {
 }
 
 export interface CasePreview { test_no: string; line_count: number }
-export interface JobInput {
+export interface JobInput extends RunSelection {
   workbook_id: string;
   selection: string;
   date: string;

@@ -14,7 +14,7 @@ import { LotHoldRemoval } from '../../../utils/lot_hold_removal';
 import type { SalesOrderResult } from './02_sales_order_entry';
 
 /** P42090 reads hold passwords in the secondary session for the release handoff. */
-class HoldPasswordPage {
+export class HoldPasswordPage {
   private readonly form: JdeForm;
   private readonly messages: JdeMessageProcessor;
   private application_open = false;

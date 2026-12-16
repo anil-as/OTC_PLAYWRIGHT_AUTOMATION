@@ -7,7 +7,7 @@ import { SimulatedJobs } from './jobs';
 import type { CredentialVault } from './credential_vault';
 import { LocalExecution, type LocalRunner } from './local_execution';
 import { ApiError, Workbooks, job_input, sample_workbook } from './workbooks';
-import { workbook_html, workbook_css, workbook_js } from './workbook_screen';
+import { workbook_html, workbook_css, workbook_js, workbook_favicon } from './workbook_screen';
 
 export interface ApiOptions {
   data_directory: string;
@@ -34,11 +34,11 @@ function read_body(request: IncomingMessage, maximum: number): Promise<Buffer> {
   });
 }
 
-async function read_json(request: IncomingMessage): Promise<unknown> {
+async function read_json(request: IncomingMessage, maximum = 16 * 1024): Promise<unknown> {
   if (request.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
     throw new ApiError(415, 'unsupported_media_type', 'Use application/json.');
   }
-  const body = await read_body(request, 16 * 1024);
+  const body = await read_body(request, maximum);
   try { return JSON.parse(body.toString('utf8')); }
   catch { throw new ApiError(400, 'invalid_json', 'Request body is not valid JSON.'); }
 }
@@ -132,10 +132,10 @@ export function create_api(options: ApiOptions) {
     if (!same_origin || request.headers['sec-fetch-site'] === 'cross-site') {
       throw new ApiError(403, 'origin_not_allowed', 'Cross-origin requests are not enabled.');
     }
-    if (method === 'GET' && ['/', '/ui/workbook.css', '/ui/workbook.js'].includes(url.pathname)) {
+    if (method === 'GET' && ['/', '/ui/workbook.css', '/ui/workbook.js', '/ui/favicon.svg'].includes(url.pathname)) {
       if (url.pathname === '/') response.setHeader('Set-Cookie', `otc_ui_session=${ui_session}; HttpOnly; SameSite=Strict; Path=/`);
-      const asset = url.pathname === '/' ? workbook_html : url.pathname.endsWith('.css') ? workbook_css : workbook_js;
-      const type = url.pathname === '/' ? 'text/html' : url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript';
+      const asset = url.pathname === '/' ? workbook_html : url.pathname.endsWith('.css') ? workbook_css : url.pathname.endsWith('.svg') ? workbook_favicon : workbook_js;
+      const type = url.pathname === '/' ? 'text/html' : url.pathname.endsWith('.css') ? 'text/css' : url.pathname.endsWith('.svg') ? 'image/svg+xml' : 'text/javascript';
       response.writeHead(200, { 'Content-Type': `${type}; charset=utf-8` });
       return response.end(asset);
     }
@@ -201,7 +201,7 @@ export function create_api(options: ApiOptions) {
       if (method === 'POST' && url.pathname === '/local/runs') {
         const key = request.headers['idempotency-key'];
         if (typeof key !== 'string' || !/^[a-zA-Z0-9_-]{8,128}$/.test(key)) throw new ApiError(400, 'invalid_request', 'A valid Idempotency-Key is required.');
-        const body = await read_json(request) as Record<string, unknown>;
+        const body = await read_json(request, 128 * 1024) as Record<string, unknown>;
         if (!body || body.confirm_live !== true || typeof body.workbook_id !== 'string') throw new ApiError(400, 'confirmation_required', 'Confirm live JDE execution and select a workbook.');
         const { confirm_live, ...fields } = body;
         const workspace = read_workspace();

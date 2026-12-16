@@ -29,7 +29,7 @@ export class SimulatedJobs {
     const now = new Date().toISOString();
     const job: JobRecord = {
       id: randomUUID(), mode: 'simulation', status: 'queued', created_at: now, updated_at: now,
-      input, cases, completed_steps: 0, total_steps: cases.length * simulated_stages.length, result: null,
+      input, cases, completed_steps: 0, total_steps: cases.length * (input.steps ? input.steps.length + 1 : simulated_stages.length), result: null,
     };
     this.store.add_job(job, key, fingerprint);
     this.start();
@@ -70,7 +70,7 @@ export class SimulatedJobs {
       this.store.update_job(job, 'Simulation started.');
       try {
         for (const entry of job.cases) {
-          for (const stage of simulated_stages) {
+          for (const stage of simulated_stages.filter((_stage, index) => !job.input.steps || index === 0 || job.input.steps.includes(index + 1))) {
             if (this.stopping || this.store.get_job(job.id)?.status === 'cancelled') break;
             await delay(this.step_delay_ms, undefined, { signal: this.abort.signal });
             if (this.stopping || this.store.get_job(job.id)?.status === 'cancelled') break;

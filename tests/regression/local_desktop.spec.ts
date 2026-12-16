@@ -340,7 +340,10 @@ test('preparation and output panes fit the window and copy their complete conten
   for (const size of [{width:780,height:650},{width:1120,height:860},{width:1920,height:1080}]) {
     await page.setViewportSize(size);
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // The simpler Run form scrolls inside the workspace as processes and inputs expand.
+    await page.locator('#run_workflow').scrollIntoViewIfNeeded();
     await expect(page.locator('#run_workflow')).toBeInViewport({ratio:1});
+    await page.locator('#preview_table').scrollIntoViewIfNeeded();
     await expect(page.locator('#preview_table')).toBeInViewport({ratio:1});
   }
   await page.locator('#confirm_live').check();
@@ -430,4 +433,34 @@ test('saved sign-in restores automatically and a failed background check offers 
     await expect(page.locator('#use_saved')).toBeEnabled();
     expect(local_service.calls).toEqual(['login','login','login']);
   } finally { release(); }
+});
+
+
+test('selects a standalone process for multiple tests and requires individual runtime inputs', async ({page,local_service}, info) => {
+  await page.goto(local_service.url);
+  await page.locator('#jde_user').fill('fixture_user');
+  await page.locator('#jde_password').fill('fixture_password');
+  await page.locator('#sign_in_button').click();
+  await page.getByLabel('Excel workbook',{exact:true}).setInputFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:approved_workbook()});
+  await page.locator('#review_to_run').click();
+  await page.locator('#selection').fill('1,3');
+  await page.getByRole('button',{name:'Preview selection'}).click();
+  await page.getByLabel('Run mode',{exact:true}).selectOption('selected');
+  await page.locator('[name=process_step][value="8"]').check();
+  await expect(page.locator('#runtime_rows tr')).toHaveCount(2);
+  await page.getByLabel('Test 1 order number',{exact:true}).fill('123');
+  await expect(page.locator('#process_error')).toContainText('Test 3');
+  await page.locator('#confirm_live').check();
+  await expect(page.locator('#run_workflow')).toBeDisabled();
+  await page.getByLabel('Test 3 order number',{exact:true}).fill('456');
+  await expect(page.locator('#confirm_live')).not.toBeChecked();
+  await page.screenshot({path:info.outputPath('selected_processes.png'),fullPage:true});
+  await page.locator('#confirm_live').check();
+  const submitting = page.waitForRequest(request => request.url().endsWith('/local/runs'));
+  await page.locator('#run_workflow').click();
+  const input = (await submitting).postDataJSON();
+  expect(input.steps).toEqual([8]);
+  expect(input.runtime_inputs.map((row: {order_number:string}) => row.order_number)).toEqual(['123','456']);
+  await expect(page.locator('#run_status')).toContainText('Running on this computer');
+  local_service.finish();
 });

@@ -1,3 +1,5 @@
+import { run_selected_processes } from '../../../src/workflows/otc/48/selected_processes';
+import { parse_run_selection } from '../../../src/workflows/otc/48/run_selection';
 // Full workflow and independent process tests share actions in this file.
 // Each test receives its own browser page and authenticated session.
 import { test, expect, type Page } from '@playwright/test';
@@ -226,4 +228,15 @@ test('Edit and print a domestic invoice for an existing order', { tag: ['@invoic
   } finally {
     await context.close();
   }
+});
+
+// The desktop passes validated case mappings through the environment, never executable commands.
+test('Execute selected OTC 48 processes', { tag: '@selected_processes' }, async ({ page }) => {
+  const selection = parse_run_selection(JSON.parse(process.env.OTC48_RUN_SELECTION || '{}'));
+  if (!selection.steps) throw new Error('Select the processes to run.');
+  const cases = read_workflow_test_cases();
+  test.setTimeout(900_000 * cases.length);
+  await run_selected_processes(page, cases, selection, (name, action) => test.step(name, action), async (name, value) => {
+    await test.info().attach(name, { body: JSON.stringify(value, null, 2), contentType: 'application/json' });
+  });
 });

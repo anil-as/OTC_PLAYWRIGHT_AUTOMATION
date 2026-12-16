@@ -1,3 +1,4 @@
+import { parse_run_selection } from '../workflows/otc/48/run_selection';
 import { randomUUID, createHash } from 'node:crypto';
 import { join, basename } from 'node:path';
 import { mkdirSync, writeFileSync, unlinkSync, readFileSync, statSync, copyFileSync, existsSync } from 'node:fs';
@@ -16,8 +17,8 @@ export function job_input(value: unknown, workbook_id: string): JobInput {
   if (fields.workbook_id !== undefined && fields.workbook_id !== workbook_id) {
     throw new ApiError(400, 'invalid_request', 'workbook_id does not match the requested workbook.');
   }
-  if (Object.keys(fields).some(key => !['workbook_id', 'selection', 'date', 'date_column'].includes(key))) {
-    throw new ApiError(400, 'invalid_request', 'Unknown request field. This service supports simulation only.');
+  if (Object.keys(fields).some(key => !['workbook_id', 'selection', 'date', 'date_column', 'steps', 'runtime_inputs'].includes(key))) {
+    throw new ApiError(400, 'invalid_request', 'Unknown request field.');
   }
   const text = (key: string, fallback: string, maximum: number) => {
     if (fields[key] !== undefined && (typeof fields[key] !== 'string' || String(fields[key]).length > maximum)) {
@@ -25,7 +26,9 @@ export function job_input(value: unknown, workbook_id: string): JobInput {
     }
     return fields[key] === undefined ? fallback : String(fields[key]).trim();
   };
-  return { workbook_id, selection: text('selection', 'all', 2000), date: text('date', '', 20), date_column: text('date_column', 'RequestedDate', 80) };
+  let run_selection;
+  try { run_selection = parse_run_selection(fields); } catch (error) { throw new ApiError(400, 'invalid_request', (error as Error).message); }
+  return { ...run_selection, workbook_id, selection: text('selection', 'all', 2000), date: text('date', '', 20), date_column: text('date_column', 'RequestedDate', 80) };
 }
 
 /** Store uploaded files under generated IDs, never under client-supplied paths. */

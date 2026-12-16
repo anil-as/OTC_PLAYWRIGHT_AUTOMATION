@@ -1,3 +1,4 @@
+import { validate_runtime_inputs } from '../workflows/otc/48/run_selection';
 import { spawn } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
 import { resolve, join } from 'node:path';
@@ -36,6 +37,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
     OTC48_BACKGROUND_LOGIN: request.action === 'login' && request.background ? '1' : '0',
     OTC48_ARTIFACT_RUN_ID: randomUUID(), OTC48_DESKTOP_OUTPUT: request.output_directory,
     PLAYWRIGHT_BROWSERS_PATH: join(root, 'browser_runtime'), PLAYWRIGHT_NO_COPY_PROMPT: '1',
+    OTC48_RUN_SELECTION: request.input?.steps ? JSON.stringify({ steps: request.input.steps, runtime_inputs: request.input.runtime_inputs }) : '',
     OTC48_EXCEL_FILE: request.workbook_path || '', OTC48_TEST_NOS: request.input?.selection || 'all',
     OTC48_TEST_DATE: request.input?.date || '', OTC48_TEST_DATE_COLUMN: request.input?.date_column || 'RequestedDate',
   });
@@ -43,7 +45,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
   mkdirSync(request.output_directory, { recursive: true });
   const code = await new Promise<number | null>((resolve_run, reject) => {
     const child = spawn(process.execPath, [join(root, 'node_modules/playwright/cli.js'), 'test',
-      '--config', join(root, 'playwright.config.ts'), '--grep', request.action === 'login' ? '@login$' : '@workflow$',
+      '--config', join(root, 'playwright.config.ts'), '--grep', request.action === 'login' ? '@login$' : request.input?.steps ? '@selected_processes$' : '@workflow$',
       '--workers=1', '--retries=0', '--trace=off', '--reporter', join(root, 'scripts/local_reporter.cjs')], {
       cwd: root, env: environment, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
     });
@@ -215,6 +217,8 @@ export class LocalExecution {
     if (this.task || this.closing) throw new ApiError(409, 'busy', 'A local operation is already running.');
     if (!this.credentials) throw new ApiError(401, 'jde_login_required', 'Sign in to JDE first.');
     const cases = this.workbooks.preview(input);
+    try { validate_runtime_inputs(input, cases.map(entry => entry.test_no)); }
+    catch (error) { throw new ApiError(400, 'invalid_request', (error as Error).message); }
     const workbook_path = this.workbooks.live_file_path(input);
     const now = new Date().toISOString();
     const job: JobRecord = { id: randomUUID(), mode: 'live', status: 'running', input, cases,
