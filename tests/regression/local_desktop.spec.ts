@@ -59,6 +59,7 @@ test('requires sign-in, previews Excel, guards stale selection and shows acknowl
   await page.locator('#confirm_live').check();
   await page.locator('#run_workflow').click();
   await expect(page.locator('#run_status')).toContainText('Running on this computer');
+  await expect(page.getByRole('tab', {name:'Log',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(page.locator('#activity_log')).toContainText('[Sales] Starting fixture order');
   await expect(page.locator('#activity_log')).toContainText('[redacted]');
   await expect(page.locator('#execution_panel')).toBeVisible();
@@ -69,9 +70,21 @@ test('requires sign-in, previews Excel, guards stale selection and shows acknowl
   await expect(page.locator('#run_workflow')).toBeDisabled();
   await expect(page.locator('#choose_workbook')).toBeDisabled();
   expect(local_service.calls).toEqual(['login', 'login', 'workflow']);
+  await page.getByRole('tab', {name:'Results and errors',exact:true}).click();
+  await expect(page.locator('#run_results')).toContainText('Results will appear');
+  await page.waitForResponse(response => /\/jobs\/[^/?]+$/.test(new URL(response.url()).pathname) && response.request().method() === 'GET');
+  await expect(page.getByRole('tab', {name:'Results and errors',exact:true})).toHaveAttribute('aria-selected','true');
+  await page.getByRole('tab', {name:'Log',exact:true}).click();
   local_service.finish();
   await expect(page.locator('#run_status')).toContainText('background report completion is not verified');
   await expect(page.locator('#run_results')).toContainText('12345');
+  await expect(page.getByRole('tab', {name:'Results and errors',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#run_results')).toBeVisible();
+  await page.getByRole('tab', {name:'Log',exact:true}).click();
+  await expect(page.locator('#activity_log')).toBeVisible();
+  await page.getByRole('tab', {name:'Log',exact:true}).press('ArrowRight');
+  await expect(page.getByRole('tab', {name:'Results and errors',exact:true})).toBeFocused();
+  await expect(page.locator('#run_results')).toBeVisible();
   await expect(page.locator('#return_to_run')).toBeEnabled();
   await page.locator('#return_to_run').click();
   await expect(page.locator('#execution_panel')).toBeHidden();
@@ -199,6 +212,8 @@ test('failed run stays on its own log screen and returns to preparation without 
   await expect(page.locator('#execution_panel')).toBeVisible();
   local_service.finish();
   await expect(page.locator('#run_status')).toContainText('Run failed');
+  await expect(page.getByRole('tab', {name:'Results and errors',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#run_results')).toBeVisible();
   await expect(page.locator('#sign_in')).toBeHidden();
   await expect(page.locator('#run_panel')).toBeHidden();
   await expect(page.locator('#return_to_run')).toBeEnabled();
@@ -341,15 +356,17 @@ test('preparation and output panes fit the window and copy their complete conten
     await page.setViewportSize(size);
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     for (const id of ['activity_log','run_results']) {
+      await page.getByRole('tab',{name:id === 'activity_log' ? 'Log' : 'Results and errors',exact:true}).click();
       await expect(page.locator('#'+id)).toBeInViewport({ratio:1});
       expect(await page.locator('#'+id).evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+      await expect(page.getByRole('button',{name:id === 'activity_log' ? 'Copy activity log' : 'Copy results',exact:true})).toBeInViewport({ratio:1});
     }
-    await expect(page.getByRole('button',{name:'Copy activity log',exact:true})).toBeInViewport({ratio:1});
-    await expect(page.getByRole('button',{name:'Copy results',exact:true})).toBeInViewport({ratio:1});
   }
+  await page.getByRole('tab',{name:'Log',exact:true}).click();
   await page.getByRole('button',{name:'Copy activity log',exact:true}).click();
   await expect(page.locator('#copy_log_status')).toHaveText('Copied');
   expect(await page.evaluate(() => (window as unknown as {copied_text:string}).copied_text)).toBe('Output line\n'.repeat(500));
+  await page.getByRole('tab',{name:'Results and errors',exact:true}).click();
   await page.getByRole('button',{name:'Copy results',exact:true}).click();
   await expect(page.locator('#copy_results_status')).toHaveText('Copied');
   expect(await page.evaluate(() => (window as unknown as {copied_text:string}).copied_text)).toBe('Result line\n'.repeat(500));
@@ -367,12 +384,14 @@ test('preparation and output panes fit the window and copy their complete conten
       },
     };
   });
+  await page.getByRole('tab',{name:'Log',exact:true}).click();
   await page.getByRole('button',{name:'Copy activity log',exact:true}).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as {native_copy:unknown}).native_copy)).toEqual({action:'copy_text',text:'Output line\n'.repeat(500)});
   await page.evaluate(() => {
     (window as unknown as {otc_desktop:boolean}).otc_desktop = false;
     navigator.clipboard.writeText = async () => { throw new Error('Clipboard unavailable'); };
   });
+  await page.getByRole('tab',{name:'Results and errors',exact:true}).click();
   await page.getByRole('button',{name:'Copy results',exact:true}).click();
   await expect(page.locator('#copy_results_status')).toContainText('Copy unavailable');
   await page.setViewportSize({width:1120,height:860});
