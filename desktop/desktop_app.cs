@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("OTC Automation")]
-[assembly: System.Reflection.AssemblyVersion("0.4.3.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.4.0")]
 
 internal static class DesktopApp
 {
@@ -282,6 +282,10 @@ internal sealed class DesktopWindow : Form
                         closing_approved = true;
                         Close(); return;
                     } finally { update_busy = false; }
+                } else if (message["action"] == "copy_text") {
+                    string text = message["text"];
+                    if (text.Length > 10 * 1024 * 1024) throw new InvalidOperationException("Output is too large to copy.");
+                    if (text.Length > 0) Clipboard.SetText(text);
                 } else if (message["action"] == "choose_excel") {
                     using (var dialog = new OpenFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", CheckFileExists = true, Multiselect = false }) {
                         if (dialog.ShowDialog(this) == DialogResult.OK) {

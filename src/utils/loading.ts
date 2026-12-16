@@ -15,12 +15,47 @@ export class LoadingPage {
       .filter({ visible: true });
     const has_frame = frame && await frame.owner().count() > 0;
     const application_busy = has_frame ? frame.locator(jde_locators.progress_indicators).filter({ visible: true }) : undefined;
-    await expect.poll(async () => {
-      // Recheck both scopes on each pass: a new shell loader can appear while
-      // the application is still busy, after the previous shell loader hid.
-      const counts = await Promise.all([shell_busy.count(), application_busy?.count() ?? 0]);
-      return counts[0] + counts[1];
-    }, { timeout: 60_000, message: 'Wait for all JDE shell and application loading to finish' }).toBe(0);
+    try {
+      await expect.poll(async () => {
+        // Recheck both scopes on each pass: a new shell loader can appear while
+        // the application is still busy, after the previous shell loader hid.
+        const counts = await Promise.all([shell_busy.count(), application_busy?.count() ?? 0]);
+        return counts[0] + counts[1];
+      }, { timeout: 60_000, message: 'Wait for all JDE shell and application loading to finish' }).toBe(0);
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('Wait for all JDE shell and application loading to finish')) {
+        // Diagnostics must not extend the wait indefinitely or replace its original failure.
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const diagnostics = await Promise.race([
+            this.read_loading_diagnostics(frame),
+            new Promise(resolve => { timer = setTimeout(() => resolve({ unavailable: 'Diagnostic deadline exceeded' }), 2_000); }),
+          ]);
+          console.error('[JDE Loading] ' + JSON.stringify(diagnostics));
+        } catch { console.error('[JDE Loading] Indicator diagnostics unavailable.'); }
+        finally { if (timer) clearTimeout(timer); }
+      }
+      throw error;
+    }
+  }
+
+  /** Read at most ten visible indicator geometries per scope; exclude text, values, URLs and user attributes. */
+  async read_loading_diagnostics(frame?: FrameLocator) {
+    const snapshot = async (indicators: Locator) => indicators.filter({ visible: true }).evaluateAll(elements => ({
+      count: elements.length,
+      indicators: elements.slice(0, 10).map(element => {
+        const box = element.getBoundingClientRect();
+        return { tag: element.tagName.toLowerCase(), progress_indicator: element.classList.contains('af_progressIndicator_indeterminate'),
+          x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) };
+      }),
+    }));
+    const shell = this.page.locator(jde_locators.progress_indicators)
+      .or(this.page.getByRole('cell', { name: 'loading...', exact: true }));
+    const [shell_state, application_state] = await Promise.all([
+      snapshot(shell),
+      frame && await frame.owner().count() > 0 ? snapshot(frame.locator(jde_locators.progress_indicators)) : null,
+    ]);
+    return { shell: shell_state, application: application_state };
   }
 
   /** A missing spinner does not prove that a newly requested form has opened. */

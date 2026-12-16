@@ -42,6 +42,7 @@ test('requires sign-in, previews Excel, guards stale selection and shows acknowl
   await page.locator('#jde_password').fill('fixture_password');
   await page.getByRole('button', { name: 'Verify sign-in' }).click();
   await expect(page.locator('#workbook_setup')).toBeVisible();
+  await expect(page.locator('#choose_workbook')).toBeEnabled();
   await page.getByLabel('Excel workbook', { exact: true }).setInputFiles({ name: 'fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: approved_workbook() });
   await expect(page.locator('#review_to_run')).toBeEnabled();
   await page.locator('#review_to_run').click();
@@ -84,6 +85,7 @@ test('lost submission response uses a read-only request lookup and never starts 
   await page.locator('#jde_password').fill('fixture_password');
   await page.getByRole('button', { name: 'Verify sign-in' }).click();
   await expect(page.locator('#workbook_setup')).toBeVisible();
+  await expect(page.locator('#choose_workbook')).toBeEnabled();
   await page.getByLabel('Excel workbook', { exact: true }).setInputFiles({ name: 'fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: approved_workbook() });
   await expect(page.locator('#review_to_run')).toBeEnabled();
   await page.route('**/local/runs', async route => { await route.fetch(); await route.abort(); });
@@ -108,6 +110,7 @@ test('an unreceived POST keeps its request key when the user explicitly sends it
   await page.locator('#jde_password').fill('fixture_password');
   await page.getByRole('button', { name: 'Verify sign-in' }).click();
   await expect(page.locator('#workbook_setup')).toBeVisible();
+  await expect(page.locator('#choose_workbook')).toBeEnabled();
   await page.getByLabel('Excel workbook', { exact: true }).setInputFiles({ name: 'fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: approved_workbook() });
   await expect(page.locator('#review_to_run')).toBeEnabled();
   await page.locator('#review_to_run').click();
@@ -156,6 +159,7 @@ test('saved sign-in and Change JDE credentials use the same setup screen after i
   await page.locator('#sign_in_button').click();
   await expect(page.locator('#excel_setup')).toBeVisible();
   await expect(page.locator('#run_panel')).toBeHidden();
+  await expect(page.locator('#choose_workbook')).toBeEnabled();
   await page.getByLabel('Excel workbook', {exact:true}).setInputFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:approved_workbook()});
   await expect(page.locator('#review_to_run')).toBeEnabled();
   await page.locator('#review_to_run').click();
@@ -183,6 +187,7 @@ test('failed run stays on its own log screen and returns to preparation without 
   await page.locator('#jde_user').fill('failing_user');
   await page.locator('#jde_password').fill('fixture_password');
   await page.locator('#sign_in_button').click();
+  await expect(page.locator('#choose_workbook')).toBeEnabled();
   await page.getByLabel('Excel workbook', {exact:true}).setInputFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:approved_workbook()});
   await expect(page.locator('#review_to_run')).toBeEnabled();
   await page.locator('#review_to_run').click();
@@ -207,6 +212,7 @@ test('saved credentials have an explicit verification action and every disabled 
   await page.locator('#jde_password').fill('fixture_password');
   await page.locator('#remember_credentials').check();
   await page.locator('#sign_in_button').click();
+  await expect(page.locator('#choose_workbook')).toBeEnabled();
   await page.getByLabel('Excel workbook', {exact:true}).setInputFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:approved_workbook()});
   await expect(page.locator('#review_to_run')).toBeEnabled();
   await page.locator('#review_to_run').click();
@@ -242,6 +248,7 @@ test('viewing or reloading a previous failed run cannot revoke a newly verified 
   await page.locator('#jde_user').fill('failing_user');
   await page.locator('#jde_password').fill('fixture_password');
   await page.locator('#sign_in_button').click();
+  await expect(page.locator('#choose_workbook')).toBeEnabled();
   await page.getByLabel('Excel workbook', {exact:true}).setInputFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:approved_workbook()});
   await expect(page.locator('#review_to_run')).toBeEnabled();
   await page.locator('#review_to_run').click();
@@ -264,5 +271,102 @@ test('viewing or reloading a previous failed run cannot revoke a newly verified 
   await page.getByRole('button',{name:'Preview selection'}).click();
   await page.locator('#confirm_live').check();
   await expect(page.locator('#run_workflow')).toBeEnabled();
+  expect(local_service.calls.filter(action => action === 'workflow')).toHaveLength(1);
+});
+
+test('delayed sign-in keeps file selection disabled until verified, then accepts the workbook', async ({ page, local_service }) => {
+  let release_login!: () => void;
+  let login_started!: () => void;
+  const gate = new Promise<void>(resolve => { release_login = resolve; });
+  const started = new Promise<void>(resolve => { login_started = resolve; });
+  await page.route('**/local/login', async route => {
+    login_started();
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto(local_service.url);
+    await page.locator('#jde_user').fill('fixture_user');
+    await page.locator('#jde_password').fill('fixture_password');
+    await page.locator('#sign_in_button').click();
+    await started;
+    await expect(page.locator('#choose_workbook')).toBeDisabled();
+    await expect(page.locator('#sign_in')).toBeVisible();
+    release_login();
+    await expect(page.locator('#choose_workbook')).toBeEnabled();
+    await expect(page.locator('#excel_setup')).toBeVisible();
+    await page.getByLabel('Excel workbook', {exact:true}).setInputFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:approved_workbook()});
+    await expect(page.locator('#review_to_run')).toBeEnabled();
+    expect(local_service.calls).toEqual(['login']);
+  } finally { release_login(); }
+});
+
+test('preparation and output panes fit the window and copy their complete contents', async ({ page, local_service }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: {writeText: async (text: string) => { (window as unknown as {copied_text:string}).copied_text = text; }} });
+  });
+  await page.goto(local_service.url);
+  await page.locator('#jde_user').fill('fixture_user');
+  await page.locator('#jde_password').fill('fixture_password');
+  await page.locator('#sign_in_button').click();
+  await expect(page.locator('#choose_workbook')).toBeEnabled();
+  await page.getByLabel('Excel workbook', {exact:true}).setInputFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:approved_workbook()});
+  await expect(page.locator('#review_to_run')).toBeEnabled();
+  await page.locator('#review_to_run').click();
+  for (const size of [{width:780,height:650},{width:1120,height:860},{width:1920,height:1080}]) {
+    await page.setViewportSize(size);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(page.locator('#run_workflow')).toBeInViewport({ratio:1});
+    await expect(page.locator('#preview_table')).toBeInViewport({ratio:1});
+  }
+  await page.locator('#confirm_live').check();
+  await page.locator('#run_workflow').click();
+  await expect(page.locator('#run_status')).toContainText('Running on this computer');
+  local_service.finish();
+  await expect(page.locator('#return_to_run')).toBeEnabled();
+  await page.evaluate(() => {
+    document.getElementById('activity_log')!.textContent = 'Output line\n'.repeat(500);
+    document.getElementById('run_results')!.textContent = 'Result line\n'.repeat(500);
+  });
+  for (const size of [{width:780,height:650},{width:1120,height:860},{width:1920,height:1080}]) {
+    await page.setViewportSize(size);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    for (const id of ['activity_log','run_results']) {
+      await expect(page.locator('#'+id)).toBeInViewport({ratio:1});
+      expect(await page.locator('#'+id).evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+    }
+    await expect(page.getByRole('button',{name:'Copy activity log',exact:true})).toBeInViewport({ratio:1});
+    await expect(page.getByRole('button',{name:'Copy results',exact:true})).toBeInViewport({ratio:1});
+  }
+  await page.getByRole('button',{name:'Copy activity log',exact:true}).click();
+  await expect(page.locator('#copy_log_status')).toHaveText('Copied');
+  expect(await page.evaluate(() => (window as unknown as {copied_text:string}).copied_text)).toBe('Output line\n'.repeat(500));
+  await page.getByRole('button',{name:'Copy results',exact:true}).click();
+  await expect(page.locator('#copy_results_status')).toHaveText('Copied');
+  expect(await page.evaluate(() => (window as unknown as {copied_text:string}).copied_text)).toBe('Result line\n'.repeat(500));
+  await page.evaluate(() => {
+    const host = window as unknown as {otc_desktop:boolean; native_copy:unknown; chrome:{webview:unknown}};
+    host.otc_desktop = true;
+    host.chrome = host.chrome || {webview:null};
+    let listener: (event: unknown) => void;
+    host.chrome.webview = {
+      addEventListener: (_name: string, callback: typeof listener) => { listener = callback; },
+      removeEventListener: () => {},
+      postMessage: (message: {id:string;action:string;text:string}) => {
+        host.native_copy = {action:message.action,text:message.text};
+        listener({data:{id:message.id,data:null}});
+      },
+    };
+  });
+  await page.getByRole('button',{name:'Copy activity log',exact:true}).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as {native_copy:unknown}).native_copy)).toEqual({action:'copy_text',text:'Output line\n'.repeat(500)});
+  await page.evaluate(() => {
+    (window as unknown as {otc_desktop:boolean}).otc_desktop = false;
+    navigator.clipboard.writeText = async () => { throw new Error('Clipboard unavailable'); };
+  });
+  await page.getByRole('button',{name:'Copy results',exact:true}).click();
+  await expect(page.locator('#copy_results_status')).toContainText('Copy unavailable');
+  await page.setViewportSize({width:1120,height:860});
+  await page.screenshot({path:'test_results/otc_48_output_panes.png'});
   expect(local_service.calls.filter(action => action === 'workflow')).toHaveLength(1);
 });

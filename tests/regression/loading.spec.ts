@@ -61,3 +61,31 @@ test('ignores hidden stale message panels and rejects visible unknown message fo
   await frame.locator('#jdeINYFE').evaluate(element => { (element as HTMLElement).hidden = false; });
   await expect(messages.read()).rejects.toThrow('Unrecognized JDE message panel');
 });
+
+test('loading diagnostics separate scopes, cap indicators and exclude document content', async ({ page }) => {
+  await page.setContent('<input value="secret"><div class="af_progressIndicator_indeterminate" hidden>Hidden</div><iframe name="e1menuAppIframe"></iframe>' + '<div id="private_value" class="af_progressIndicator_indeterminate" data-secret="secret">secret</div>'.repeat(12));
+  const frame = page.frames().find(candidate => candidate.name() === 'e1menuAppIframe')!;
+  await frame.setContent('<div class="af_progressIndicator_indeterminate">secret</div>');
+  const diagnostics = await new LoadingPage(page).read_loading_diagnostics(new JdeForm(page).frame);
+  expect(diagnostics.shell.count).toBe(12);
+  expect(diagnostics.shell.indicators).toHaveLength(10);
+  expect(diagnostics.application?.count).toBe(1);
+  expect(JSON.stringify(diagnostics)).not.toMatch(/secret|private_value|Hidden/);
+});
+
+test('a persistent loading timeout logs diagnostics and preserves the original failure without acting', async ({ page }) => {
+  test.setTimeout(75_000);
+  const messages: string[] = [];
+  page.on('console', message => { if(message.text().startsWith('[JDE Loading]')) messages.push(message.text()); });
+  // Node-side diagnostics use console.error, so capture that sink without changing the production deadline.
+  const original_error = console.error;
+  console.error = (...args: unknown[]) => { messages.push(args.join(' ')); };
+  try {
+    await page.setContent('<div class="af_progressIndicator_indeterminate">private content</div><button onclick="window.clicked=true">Submit</button>');
+    await expect(new LoadingPage(page).wait_for_idle()).rejects.toThrow('Wait for all JDE shell and application loading to finish');
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('"count":1');
+    expect(messages[0]).not.toContain('private content');
+    expect(await page.evaluate(() => (window as unknown as {clicked?:boolean}).clicked)).toBeUndefined();
+  } finally { console.error = original_error; }
+});
