@@ -18,15 +18,17 @@ export interface JobInput {
 export type JobStatus = 'queued' | 'running' | 'completed' | 'cancelled' | 'interrupted' | 'failed';
 export interface JobRecord {
   id: string;
-  mode: 'simulation';
+  mode: 'simulation' | 'live';
   status: JobStatus;
   created_at: string;
   updated_at: string;
   input: JobInput;
   cases: CasePreview[];
+  summary?: { test_no: string; order_number: string; load_number: string }[];
+  detail?: string;
   completed_steps: number;
   total_steps: number;
-  result: { simulated: true; business_transactions: 0; completed_cases: number } | null;
+  result: { simulated: true; business_transactions: 0; completed_cases: number } | { simulated: false; completed_cases: number; report_completion_verified: false } | null;
 }
 
 /** One local service process owns this database; concurrent service instances are unsupported. */
@@ -71,7 +73,7 @@ export class ApiStore {
   add_job(job: JobRecord, key: string, fingerprint: string) {
     this.transaction(() => {
       this.database.prepare('INSERT INTO jobs VALUES (?, ?, ?, ?)').run(job.id, key, fingerprint, JSON.stringify(job));
-      this.add_event(job.id, 'Simulated job queued; no JDE actions will be performed.');
+      this.add_event(job.id, job.mode === 'live' ? 'Live local run registered; never automatically replay.' : 'Simulated job queued; no JDE actions will be performed.');
     });
   }
 
@@ -105,7 +107,8 @@ export class ApiStore {
 
   close() { this.database.close(); }
 
-  private add_event(id: string, message: string) {
+  /** Append local activity without changing the business outcome or replaying an action. */
+  add_event(id: string, message: string) {
     this.database.prepare('INSERT INTO events(job_id, created_at, message) VALUES (?, ?, ?)').run(id, new Date().toISOString(), message);
   }
 

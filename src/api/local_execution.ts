@@ -1,0 +1,185 @@
+import { spawn } from 'node:child_process';
+import { randomUUID, createHash } from 'node:crypto';
+import { resolve, join } from 'node:path';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { ApiStore, type JobInput, type JobRecord } from './store';
+import type { CredentialVault } from './credential_vault';
+import { ApiError, Workbooks } from './workbooks';
+
+export interface LocalCredentials { user_id: string; password: string }
+export interface LocalRunRequest {
+  action: 'login' | 'workflow'; credentials: LocalCredentials;
+  output_directory: string; workbook_path?: string; input?: JobInput;
+  on_activity?: (message: string) => void;
+}
+export interface LocalOutcome { summary: { test_no: string; order_number: string; load_number: string }[] }
+export type LocalRunner = (request: LocalRunRequest) => Promise<LocalOutcome | void>;
+class LocalRunError extends Error {
+  constructor(message: string, readonly summary: LocalOutcome['summary'] = []) { super(message); }
+}
+
+/** Launch only root-config login/workflow tags. Secrets go through the child's environment, never argv or files. */
+export const run_local_playwright = create_playwright_runner();
+
+/** URL injection is for a local test fixture only; the desktop API never accepts a target URL. */
+export function create_playwright_runner(login_url?: string): LocalRunner {
+ return async request => {
+  const root = resolve(__dirname, '../..');
+  const environment = { ...process.env };
+  for (const key of Object.keys(environment)) {
+    if (/^JDE_|^OTC48_|^PLAYWRIGHT_|^PW_/.test(key)) delete environment[key];
+  }
+  Object.assign(environment, {
+    OTC48_DESKTOP_MODE: '1', JDE_USER_ID: request.credentials.user_id, JDE_PASSWORD: request.credentials.password,
+    OTC48_ARTIFACT_RUN_ID: randomUUID(), OTC48_DESKTOP_OUTPUT: request.output_directory,
+    PLAYWRIGHT_BROWSERS_PATH: join(root, 'browser_runtime'), PLAYWRIGHT_NO_COPY_PROMPT: '1',
+    OTC48_EXCEL_FILE: request.workbook_path || '', OTC48_TEST_NOS: request.input?.selection || 'all',
+    OTC48_TEST_DATE: request.input?.date || '', OTC48_TEST_DATE_COLUMN: request.input?.date_column || 'RequestedDate',
+  });
+  if (login_url) environment.JDE_URL = login_url;
+  mkdirSync(request.output_directory, { recursive: true });
+  const code = await new Promise<number | null>((resolve_run, reject) => {
+    const child = spawn(process.execPath, [join(root, 'node_modules/playwright/cli.js'), 'test',
+      '--config', join(root, 'playwright.config.ts'), '--grep', request.action === 'login' ? '@login$' : '@workflow$',
+      '--workers=1', '--retries=0', '--trace=off', '--reporter', join(root, 'scripts/local_reporter.cjs')], {
+      cwd: root, env: environment, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const lines = createInterface({ input: child.stdout! });
+    lines.on('line', line => {
+      if (line.length > 16000) return;
+      try { const event = JSON.parse(line); if (typeof event.activity === 'string') request.on_activity?.(event.activity); }
+      catch { /* Only the reporter's structured activity protocol is accepted. */ }
+    });
+    child.once('error', () => reject(new Error('Local browser runner could not start.')));
+    child.once('close', resolve_run);
+  });
+  let report: { success: boolean; summary: LocalOutcome['summary']; errors: string[] };
+  try { report = JSON.parse(readFileSync(join(request.output_directory, 'execution_summary.json'), 'utf8')); }
+  catch { throw new LocalRunError('Runner outcome is unknown; its completion report is missing. Review JDE before another run.'); }
+  if (code !== 0 || !report.success) throw new LocalRunError(report.errors.join('\n') || 'Local JDE operation did not complete. Review JDE before another run.', report.summary);
+  return { summary: report.summary };
+ };
+}
+
+
+/** One desktop owns credentials in memory and one operation at a time. Live work is never resumed or replayed. */
+export class LocalExecution {
+  private credentials?: LocalCredentials;
+  private task?: Promise<LocalOutcome | void>;
+  private closing = false;
+
+  constructor(private readonly store: ApiStore, private readonly workbooks: Workbooks,
+    private readonly directory: string, private readonly runner: LocalRunner, private readonly vault?: CredentialVault) {
+    for (const job of store.pending_jobs().filter(entry => entry.mode === 'live')) {
+      job.status = 'interrupted';
+      store.update_job(job, 'Desktop stopped during a live run. Business outcome requires review; this run will not be replayed.');
+    }
+  }
+
+  /** Expose readiness without returning user IDs, passwords or browser session state. */
+  status() { return { authenticated: !!this.credentials, busy: !!this.task }; }
+
+  /** Verify login using the existing JDE session helper; keep credentials only after a successful check. */
+  async login(value: unknown) {
+    if (this.task || this.closing) throw new ApiError(409, 'busy', 'Wait for the current operation to finish.');
+    this.credentials = undefined;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ApiError(400, 'invalid_credentials', 'Enter JDE credentials.');
+    const fields = value as Record<string, unknown>;
+    if (Object.keys(fields).some(key => !['user_id', 'password', 'remember'].includes(key)) ||
+      typeof fields.user_id !== 'string' || !fields.user_id.trim() || fields.user_id.length > 128 ||
+      typeof fields.password !== 'string' || !fields.password || fields.password.length > 512 ||
+      fields.user_id.includes('\0') || fields.password.includes('\0')) {
+      throw new ApiError(400, 'invalid_credentials', 'Enter a valid JDE user ID and password.');
+    }
+    if (fields.remember !== undefined && typeof fields.remember !== 'boolean') throw new ApiError(400, 'invalid_request', 'Remember must be a boolean.');
+    const credentials = { user_id: fields.user_id.trim(), password: fields.password };
+    this.task = this.runner({ action: 'login', credentials, output_directory: join(this.directory, 'live', randomUUID()) });
+    try {
+      await this.task;
+      if (fields.remember === true) {
+        if (!this.vault) throw new ApiError(503, 'credential_storage_unavailable', 'Secure credential storage is unavailable. Leave Remember unchecked to sign in for this session.');
+        try { await this.vault.save(credentials); }
+        catch { throw new ApiError(503, 'credential_storage_unavailable', 'JDE sign-in succeeded, but Windows could not save credentials securely. Leave Remember unchecked to retry for this session.'); }
+      } else await this.vault?.clear();
+      this.credentials = credentials;
+    }
+    catch (error) { if (error instanceof ApiError) throw error; throw new ApiError(422, 'login_failed', 'JDE sign-in did not complete. Check VPN, credentials and browser availability.'); }
+    finally { this.task = undefined; }
+    return this.status();
+  }
+
+  /** Report only whether a saved sign-in exists; never return its password to the screen. */
+  async saved_status() {
+    try { const saved = await this.vault?.load(); return { available: !!saved, user_id: saved?.user_id || '', storage_available: !!this.vault }; }
+    catch { return { available: false, user_id: '', storage_available: !!this.vault, error: 'Saved credentials could not be read. Enter and verify replacements.' }; }
+  }
+
+  /** Reverify stored credentials on each application session before allowing business submissions. */
+  async login_saved() {
+    if (this.task || this.closing) throw new ApiError(409, 'busy', 'Wait for the current operation to finish.');
+    let saved: LocalCredentials | undefined;
+    try { saved = await this.vault?.load(); }
+    catch { throw new ApiError(422, 'saved_login_unavailable', 'Saved credentials could not be read. Enter new credentials.'); }
+    if (!saved) throw new ApiError(404, 'no_saved_credentials', 'No saved credentials are available.');
+    return this.login({ ...saved, remember: true });
+  }
+
+  /** Refuse sign-out while a running operation still owns these credentials. */
+  logout() {
+    if (this.task) throw new ApiError(409, 'busy', 'Wait for the current operation to finish.');
+    this.credentials = undefined;
+    return this.status();
+  }
+
+  /** A durable request key prevents duplicate submissions after a lost HTTP response. */
+  create(input: JobInput, key: string) {
+    const fingerprint = createHash('sha256').update(JSON.stringify({ mode: 'live', input })).digest('hex');
+    const previous = this.store.find_request(key);
+    if (previous) {
+      if (previous.fingerprint !== fingerprint) throw new ApiError(409, 'idempotency_conflict', 'Request key belongs to different inputs.');
+      return { job: previous.job, replayed: true };
+    }
+    if (this.task || this.closing) throw new ApiError(409, 'busy', 'A local operation is already running.');
+    if (!this.credentials) throw new ApiError(401, 'jde_login_required', 'Sign in to JDE first.');
+    const cases = this.workbooks.preview(input);
+    const workbook_path = this.workbooks.live_file_path(input);
+    const now = new Date().toISOString();
+    const job: JobRecord = { id: randomUUID(), mode: 'live', status: 'running', input, cases,
+      created_at: now, updated_at: now, completed_steps: 0, total_steps: 1, result: null };
+    this.store.add_job(job, key, fingerprint);
+    this.store.update_job(job, 'Local JDE workflow started. Keep VPN connected and this application open.');
+    const credentials = this.credentials;
+    let activity_count = 0;
+    this.task = Promise.resolve().then(() => this.runner({ action: 'workflow', credentials, input, workbook_path,
+      on_activity: message => {
+        if (activity_count++ >= 10000) return;
+        let safe = String(message).slice(0, 2000);
+        for (const secret of [credentials.password, credentials.user_id].filter(Boolean).sort((a, b) => b.length - a.length)) safe = safe.split(secret).join('[redacted]');
+        this.store.add_event(job.id, safe);
+      },
+      output_directory: join(this.directory, 'live', job.id) })).then(outcome => {
+      job.status = 'completed'; job.completed_steps = 1;
+      job.summary = outcome?.summary;
+      job.result = { simulated: false, completed_cases: cases.length, report_completion_verified: false };
+      this.store.update_job(job, 'Workflow finished with submission acknowledgements. Asynchronous report completion is not verified.');
+    }, error => {
+      if (error instanceof LocalRunError) { job.summary = error.summary; job.detail = error.message; }
+      job.status = 'failed';
+      this.credentials = undefined;
+      this.store.update_job(job, 'Workflow stopped. Some actions may have been submitted; review JDE before another run. No action was automatically replayed.');
+    }).finally(() => { this.task = undefined; });
+    return { job, replayed: false };
+  }
+
+  /** Atomically reserve idle shutdown and reject future login/run requests. */
+  prepare_close() {
+    if (this.task) throw new ApiError(409, 'busy', 'A JDE operation is running. Keep the application open until it finishes.');
+    this.closing = true;
+    this.credentials = undefined;
+    return { ready: true };
+  }
+
+  /** Shutdown waits for live work rather than killing an uncertain business submission. */
+  async close() { this.closing = true; try { await this.task; } finally { this.credentials = undefined; } }
+}

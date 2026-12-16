@@ -10,7 +10,7 @@ export class SimulatedJobs {
   private readonly abort = new AbortController();
 
   constructor(private readonly store: ApiStore, private readonly step_delay_ms = 100) {
-    for (const job of store.pending_jobs()) {
+    for (const job of store.pending_jobs().filter(entry => entry.mode === 'simulation')) {
       if (job.status === 'running') {
         job.status = 'interrupted';
         store.update_job(job, 'Service restarted during simulation; job was not replayed.');
@@ -64,7 +64,7 @@ export class SimulatedJobs {
     // Yield once so job creation is acknowledged before progress begins.
     await Promise.resolve();
     while (!this.stopping) {
-      const job = this.store.pending_jobs().find(candidate => candidate.status === 'queued');
+      const job = this.store.pending_jobs().find(candidate => candidate.mode === 'simulation' && candidate.status === 'queued');
       if (!job) return;
       job.status = 'running';
       this.store.update_job(job, 'Simulation started.');

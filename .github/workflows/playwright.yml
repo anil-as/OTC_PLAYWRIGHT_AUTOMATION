@@ -1,4 +1,4 @@
-name: Simulation CI and Windows server build
+name: Simulation CI and local desktop build
 on:
   workflow_dispatch:
   push:
@@ -40,6 +40,6 @@ jobs:
         path: test_results/regression/
         retention-days: 3
         if-no-files-found: ignore
-  windows_server:
+  desktop_app:
     needs: simulation_checks
-    uses: ./.github/workflows/windows_server.yml
+    uses: ./.github/workflows/desktop_demo.yml

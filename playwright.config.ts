@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { existsSync } from 'node:fs';
 
 // Local credentials/test selection come from the ignored .env; CI can provide environment variables.
-if (existsSync('.env')) process.loadEnvFile('.env');
+if (process.env.OTC48_DESKTOP_MODE !== '1' && existsSync('.env')) process.loadEnvFile('.env');
 
 // A second runner must not clear trace files owned by a workflow still running.
 // Workers inherit this identifier; simulated tests use a separate sibling folder.
@@ -14,7 +14,7 @@ export default defineConfig({
   testDir: './tests',
   // Each workflow file contains the complete flow and its independent process tests.
   testMatch: '**/00_otc48_full_workflow.test.ts',
-  outputDir: `test_results/live/${artifact_run_id}`,
+  outputDir: process.env.OTC48_DESKTOP_MODE === '1' ? `${process.env.OTC48_DESKTOP_OUTPUT}/${artifact_run_id}` : `test_results/live/${artifact_run_id}`,
   // Includes session logins, inventory preparation, order entry and load processing.
   // Individual UI actions and business-state checks retain their own bounded deadlines.
   timeout: 600_000,

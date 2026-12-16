@@ -36,7 +36,9 @@
     "invoice_edit": "playwright test -g @invoice_edit",
     "print_invoice_domestic": "playwright test -g @print_invoice_domestic",
     "invoice_reports": "playwright test -g @invoice_reports",
-    "sales_update": "playwright test -g @sales_update"
+    "sales_update": "playwright test -g @sales_update",
+    "setup_build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup_build.ps1",
+    "setup_test": "node --test scripts/setup_smoke.cjs"
   },
   "keywords": [],
   "author": "",

@@ -18,7 +18,7 @@ if (!(Test-Path -LiteralPath $license_path)) {
 & npm.cmd run api_build
 if ($LASTEXITCODE -ne 0) { throw 'API build failed.' }
 # Build from an allowlist; source credentials, real workbooks and runtime data never enter the package.
-$files = @('dist/api/app.js','dist/api/server.js','dist/api/store.js','dist/api/jobs.js','dist/api/workbooks.js','dist/api/workbook_screen.js','dist/utils/excel_reader.js','dist/config/otc/48.config.js','dist/workflows/otc/48/simulated_job.js')
+$files = @('dist/api/app.js','dist/api/server.js','dist/api/store.js','dist/api/jobs.js','dist/api/local_execution.js','dist/api/credential_vault.js','dist/api/workbooks.js','dist/api/workbook_screen.js','dist/utils/excel_reader.js','dist/config/otc/48.config.js','dist/workflows/otc/48/simulated_job.js')
 foreach ($file in $files) {
     $target_path = Join-Path $output_directory $file
     New-Item -ItemType Directory -Force (Split-Path $target_path -Parent) | Out-Null

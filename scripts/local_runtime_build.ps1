@@ -1,0 +1,62 @@
+param([Parameter(Mandatory = $true)][string]$output_directory)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$project_root = Split-Path $PSScriptRoot -Parent
+$cache_directory = Join-Path $project_root '.desktop_cache/node_24'
+$runtime_path = Join-Path $cache_directory 'node.exe'
+$license_path = Join-Path $cache_directory 'node_license.txt'
+$runtime_version = 'v24.24.0'
+$runtime_hash = '48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e'
+New-Item -ItemType Directory -Force $cache_directory, $output_directory | Out-Null
+if (!(Test-Path -LiteralPath $runtime_path)) {
+    Invoke-WebRequest -UseBasicParsing "https://nodejs.org/dist/$runtime_version/win-x64/node.exe" -OutFile $runtime_path -TimeoutSec 600
+}
+if ((Get-FileHash -LiteralPath $runtime_path -Algorithm SHA256).Hash -ne $runtime_hash) { throw 'Node runtime checksum mismatch.' }
+if (!(Test-Path -LiteralPath $license_path)) {
+    Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/nodejs/node/$runtime_version/LICENSE" -OutFile $license_path -TimeoutSec 60
+}
+& npm.cmd run api_build
+if ($LASTEXITCODE -ne 0) { throw 'API build failed.' }
+# Build from an allowlist; source credentials, real workbooks and runtime data never enter the package.
+$files = @('dist/api/app.js','dist/api/server.js','dist/api/store.js','dist/api/jobs.js','dist/api/local_execution.js','dist/api/credential_vault.js','dist/api/workbooks.js','dist/api/workbook_screen.js','dist/utils/excel_reader.js','dist/config/otc/48.config.js','dist/workflows/otc/48/simulated_job.js')
+foreach ($file in $files) {
+    $target_path = Join-Path $output_directory $file
+    New-Item -ItemType Directory -Force (Split-Path $target_path -Parent) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $project_root $file) -Destination $target_path -Force
+}
+New-Item -ItemType Directory -Force (Join-Path $output_directory 'node_modules'), (Join-Path $output_directory 'runtime') | Out-Null
+Copy-Item -LiteralPath (Join-Path $project_root 'node_modules/xlsx') -Destination (Join-Path $output_directory 'node_modules') -Recurse -Force
+Copy-Item -LiteralPath $runtime_path -Destination (Join-Path $output_directory 'runtime/node.exe') -Force
+Copy-Item -LiteralPath $license_path -Destination (Join-Path $output_directory 'node_license.txt') -Force
+
+# Ship executable source from an allowlist, never operational Excel files, recordings or .env files.
+$source_roots = @('src/common','src/config','src/pages','src/utils','src/workflows')
+foreach ($source_root in $source_roots) {
+    foreach ($source_file in (Get-ChildItem -LiteralPath (Join-Path $project_root $source_root) -Filter '*.ts' -File -Recurse)) {
+        $relative_path = $source_file.FullName.Substring($project_root.Length + 1)
+        $target_path = Join-Path $output_directory $relative_path
+        New-Item -ItemType Directory -Force (Split-Path $target_path -Parent) | Out-Null
+        Copy-Item -LiteralPath $source_file.FullName -Destination $target_path -Force
+    }
+}
+foreach ($file in @('playwright.config.ts','tsconfig.json','tests/otc/48/00_otc48_full_workflow.test.ts','scripts/local_reporter.cjs')) {
+    $target_path = Join-Path $output_directory $file
+    New-Item -ItemType Directory -Force (Split-Path $target_path -Parent) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $project_root $file) -Destination $target_path -Force
+}
+New-Item -ItemType Directory -Force (Join-Path $output_directory 'node_modules/@playwright') | Out-Null
+Copy-Item -LiteralPath (Join-Path $project_root 'node_modules/@playwright/test') -Destination (Join-Path $output_directory 'node_modules/@playwright') -Recurse -Force
+foreach ($package_name in @('playwright','playwright-core')) {
+    Copy-Item -LiteralPath (Join-Path $project_root "node_modules/$package_name") -Destination (Join-Path $output_directory 'node_modules') -Recurse -Force
+}
+$browser_cache = Join-Path $project_root '.desktop_cache/browser_runtime'
+$previous_browser_path = $env:PLAYWRIGHT_BROWSERS_PATH
+try {
+    $env:PLAYWRIGHT_BROWSERS_PATH = $browser_cache
+    & node (Join-Path $project_root 'node_modules/playwright/cli.js') install chromium --no-shell
+    if ($LASTEXITCODE -ne 0) { throw 'Chromium installation failed.' }
+} finally { $env:PLAYWRIGHT_BROWSERS_PATH = $previous_browser_path }
+New-Item -ItemType Directory -Force (Join-Path $output_directory 'browser_runtime') | Out-Null
+Get-ChildItem -LiteralPath $browser_cache -Directory | Where-Object { $_.Name -ne '.links' } | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $output_directory 'browser_runtime') -Recurse -Force
+}

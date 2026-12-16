@@ -1,0 +1,33 @@
+OTC Automation - online setup
+
+Run otc_setup.exe. The small installer contains the application files and downloads its pinned Node and Chromium requirements during setup. Microsoft WebView2 is installed only if missing.
+Allow an internet connection and about 1 GB of free space during setup. Downloads do not reduce the final runtime/browser disk footprint.
+The installation is per Windows user and creates a Start-menu shortcut and an Apps & features uninstall entry.
+
+Choose Set up JDE credentials when installation finishes.
+1. Connect your Cisco VPN.
+2. Enter JDE credentials and choose Verify sign-in.
+3. Optionally select Remember credentials securely. Windows encrypts them for your current Windows account.
+4. Download the Excel template, replace DEMO values, select your file and preview the test selection.
+5. Continue to test run, review and confirm before choosing Run in JDE.
+
+Use Change JDE credentials in the application whenever credentials change. Saved credentials are replaced only after a successful verification. Leaving Remember unchecked after verification removes the previous saved credentials.
+Sign-in verification is required again for a new application session, including when using saved credentials.
+
+Run in JDE performs real business submissions. Verification of sign-in alone does not submit orders.
+Keep VPN and the application open during a run. Normal closure is blocked while a JDE operation is active.
+Failed or interrupted work is not automatically replayed. Review captured order/load numbers in JDE before another run.
+Report submission acknowledgement does not prove completion of asynchronous JDE jobs.
+
+Local workbooks, run history and encrypted saved credentials are under:
+%LOCALAPPDATA%\otc_automation\desktop_demo\local_data
+No workbooks or credentials are uploaded to AWS.
+
+This setup is unsigned and still needs controlled validation in the intended JDE environment.
+Automatic application updates through S3 are not included yet.
+
+Run activity appears below the Run controls. It stays on this computer; credentials are redacted.
+The app checks the signed AWS S3 update feed at startup and through Check updates.
+Download and update verifies the installer, closes the idle app and applies the update and reopens the app; local credentials and workbook settings remain in your Windows profile.
+Release publishing: after CI passes for committed code, build the installer from that commit and run powershell -File scripts/update_publish.ps1 -ci_run_id <run-id>. Increase the matching versions in desktop/desktop_updates.cs and scripts/setup_build.ps1 first.
+Back up .desktop_cache/update_signing/private_key.xml securely outside the repository. Never upload or share this private signing key. Installed apps trust its matching embedded public key.

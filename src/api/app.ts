@@ -4,6 +4,8 @@ import { mkdirSync, openSync, closeSync, readFileSync, writeFileSync, unlinkSync
 import { join, resolve } from 'node:path';
 import { ApiStore } from './store';
 import { SimulatedJobs } from './jobs';
+import type { CredentialVault } from './credential_vault';
+import { LocalExecution, type LocalRunner } from './local_execution';
 import { ApiError, Workbooks, job_input, sample_workbook } from './workbooks';
 import { workbook_html, workbook_css, workbook_js } from './workbook_screen';
 
@@ -11,6 +13,8 @@ export interface ApiOptions {
   data_directory: string;
   token: string;
   step_delay_ms?: number;
+  local_runner?: LocalRunner;
+  credential_vault?: CredentialVault;
 }
 
 function read_body(request: IncomingMessage, maximum: number): Promise<Buffer> {
@@ -80,7 +84,13 @@ export function create_api(options: ApiOptions) {
   try { store = new ApiStore(join(directory, 'jobs.sqlite')); }
   catch (error) { release_lock(); throw error; }
   const workbooks = new Workbooks(store, directory);
+  const workspace_path = join(directory, 'workspace.json');
+  const read_workspace = (): { input: ReturnType<typeof job_input>; file_path: string } | null => {
+    try { return JSON.parse(readFileSync(workspace_path, 'utf8')); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error; }
+  };
   const jobs = new SimulatedJobs(store, options.step_delay_ms);
+  const local = options.local_runner ? new LocalExecution(store, workbooks, directory, options.local_runner, options.credential_vault) : undefined;
   let closing = false;
   const expected_token = Buffer.from(`Bearer ${options.token}`);
   const ui_session = randomBytes(32).toString('hex');
@@ -130,7 +140,7 @@ export function create_api(options: ApiOptions) {
       return response.end(asset);
     }
     if (method === 'GET' && url.pathname === '/health') {
-      return send_json(response, 200, { status: 'ok', mode: 'simulation', live_execution: false });
+      return send_json(response, 200, { status: 'ok', mode: local ? 'local' : 'simulation', live_execution: !!local, busy: local?.status().busy || false });
     }
     const supplied_token = Buffer.from(request.headers.authorization || '');
     const cookie = request.headers.cookie?.split(';').map(part => part.trim()).find(part => part.startsWith('otc_ui_session='))?.slice('otc_ui_session='.length) || '';
@@ -139,6 +149,66 @@ export function create_api(options: ApiOptions) {
       throw new ApiError(401, 'unauthorized', 'A valid local API bearer token is required.');
     }
     if (closing) throw new ApiError(503, 'shutting_down', 'Service is shutting down.');
+    if (url.pathname.startsWith('/local/')) {
+      if (!local) throw new ApiError(404, 'not_available', 'Local execution is not enabled in this service.');
+      if (method === 'GET' && url.pathname === '/local/workspace') {
+        const workspace = read_workspace();
+        return send_json(response, 200, workspace ? { ...workspace, workbook: store.get_workbook(workspace.input.workbook_id) } : {});
+      }
+      if (method === 'POST' && url.pathname === '/local/workspace') {
+        if (local.status().busy) throw new ApiError(409, 'busy', 'Wait for the current run to finish.');
+        const body = await read_json(request) as Record<string, unknown>;
+        const input = job_input(body, String(body.workbook_id || ''));
+        workbooks.preview(input);
+        const previous = read_workspace();
+        const file_path = previous?.input.workbook_id === input.workbook_id ? previous.file_path : workbooks.editable_path(input.workbook_id);
+        writeFileSync(workspace_path, JSON.stringify({ input, file_path }), { mode: 0o600 });
+        return send_json(response, 200, { input, file_path });
+      }
+      // Only the owning desktop process may register a native path; web clients cannot supply paths.
+      if (method === 'POST' && url.pathname === '/local/workbook_source') {
+        if (!matches_secret(request.headers.authorization || '', `Bearer ${options.token}`)) throw new ApiError(403, 'forbidden', 'Desktop access required.');
+        if (local.status().busy) throw new ApiError(409, 'busy', 'Wait for the current run to finish.');
+        const body = await read_json(request) as { file_path: string };
+        if (typeof body.file_path !== 'string' || !/\.xlsx$/i.test(body.file_path)) throw new ApiError(400, 'invalid_workbook', 'Choose an Excel workbook.');
+        const workbook = workbooks.upload_source(body.file_path);
+        const input = job_input({}, workbook.id);
+        writeFileSync(workspace_path, JSON.stringify({ input, file_path: body.file_path }), { mode: 0o600 });
+        return send_json(response, 200, { workbook, file_path: body.file_path });
+      }
+      if (method === 'POST' && url.pathname === '/local/refresh_workbook') {
+        if (local.status().busy) throw new ApiError(409, 'busy', 'Wait for the current run to finish.');
+        const workspace = read_workspace();
+        if (!workspace) throw new ApiError(404, 'not_found', 'Choose a workbook first.');
+        const workbook = workbooks.upload_source(workspace.file_path);
+        workspace.input.workbook_id = workbook.id;
+        writeFileSync(workspace_path, JSON.stringify(workspace), { mode: 0o600 });
+        return send_json(response, 200, { ...workspace, workbook });
+      }
+      if (method === 'POST' && url.pathname === '/local/prepare_close') return send_json(response, 200, local.prepare_close());
+      if (method === 'GET' && url.pathname === '/local/session') return send_json(response, 200, local.status());
+      if (method === 'GET' && url.pathname === '/local/saved_credentials') return send_json(response, 200, await local.saved_status());
+      if (method === 'POST' && url.pathname === '/local/login_saved') return send_json(response, 200, await local.login_saved());
+      if (method === 'POST' && url.pathname === '/local/login') return send_json(response, 200, await local.login(await read_json(request)));
+      if (method === 'POST' && url.pathname === '/local/logout') return send_json(response, 200, local.logout());
+      const request_route = /^\/local\/requests\/([a-zA-Z0-9_-]{8,128})$/.exec(url.pathname);
+      if (method === 'GET' && request_route) {
+        const previous = store.find_request(request_route[1]);
+        if (!previous || previous.job.mode !== 'live') throw new ApiError(404, 'not_found', 'Run request not found.');
+        return send_json(response, 200, { job: previous.job });
+      }
+      if (method === 'POST' && url.pathname === '/local/runs') {
+        const key = request.headers['idempotency-key'];
+        if (typeof key !== 'string' || !/^[a-zA-Z0-9_-]{8,128}$/.test(key)) throw new ApiError(400, 'invalid_request', 'A valid Idempotency-Key is required.');
+        const body = await read_json(request) as Record<string, unknown>;
+        if (!body || body.confirm_live !== true || typeof body.workbook_id !== 'string') throw new ApiError(400, 'confirmation_required', 'Confirm live JDE execution and select a workbook.');
+        const { confirm_live, ...fields } = body;
+        const workspace = read_workspace();
+        if (!store.find_request(key) && workspace?.input.workbook_id === body.workbook_id) workbooks.check_source(body.workbook_id, workspace.file_path);
+        const created = local.create(job_input(fields, body.workbook_id), key);
+        return send_json(response, created.replayed ? 200 : 202, created);
+      }
+    }
     if (method === 'GET' && url.pathname === '/workbooks/template') {
       response.writeHead(200, {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -212,6 +282,7 @@ export function create_api(options: ApiOptions) {
         if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) {
           throw new ApiError(400, 'invalid_request', 'Cancellation body must be an empty object.');
         }
+        if (job.mode === 'live') throw new ApiError(409, 'live_cancel_not_supported', 'Live submissions cannot be safely cancelled. Keep the application open until the run stops.');
         return send_json(response, 200, { job: jobs.cancel(job) });
       }
     }
@@ -229,6 +300,7 @@ export function create_api(options: ApiOptions) {
           server.close(error => error ? reject(error) : resolve_close());
           server.closeIdleConnections();
         });
+        await local?.close();
         await jobs.close();
       } finally { store.close(); release_lock(); }
     },

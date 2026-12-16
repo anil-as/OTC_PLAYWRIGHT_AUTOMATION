@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from 'node:crypto';
-import { join } from 'node:path';
-import { mkdirSync, writeFileSync, unlinkSync } from 'node:fs';
+import { join, basename } from 'node:path';
+import { mkdirSync, writeFileSync, unlinkSync, readFileSync, statSync, copyFileSync, existsSync } from 'node:fs';
 import * as XLSX from 'xlsx';
 import { read_workflow_test_cases } from '../utils/excel_reader';
 import { ApiStore, type CasePreview, type JobInput } from './store';
@@ -54,10 +54,57 @@ export class Workbooks {
     }
   }
 
+  /** Create an editable copy for browser uploads; immutable execution snapshots remain separate. */
+  editable_path(id: string) {
+    const record = this.store.get_workbook(id);
+    if (!record) throw new ApiError(404, 'not_found', 'Workbook not found.');
+    const directory = join(this.directory, 'editable', id);
+    mkdirSync(directory, { recursive: true });
+    const path = join(directory, record.file_name);
+    if (!existsSync(path)) copyFileSync(this.file_path(id), path);
+    return path;
+  }
+
+  /** Read the selected local file into a new validated snapshot, never run directly from a mutable file. */
+  upload_source(path: string) {
+    try {
+      if (statSync(path).size > 5 * 1024 * 1024) throw new Error('Workbook exceeds 5 MB.');
+      return this.upload(readFileSync(path), basename(path));
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new ApiError(422, 'workbook_unavailable', 'Cannot read the selected Excel file. Save it in Excel and check that it still exists and is smaller than 5 MB.');
+    }
+  }
+
+  /** Approval applies to the previewed snapshot; edits require a new preview and explicit approval. */
+  check_source(id: string, path: string) {
+    try {
+      const record = this.store.get_workbook(id);
+      if (!record || statSync(path).size > 5 * 1024 * 1024 || createHash('sha256').update(readFileSync(path)).digest('hex') !== record.sha256) {
+        throw new Error('Changed workbook');
+      }
+    } catch {
+      throw new ApiError(422, 'workbook_changed', 'The Excel file changed or is unavailable. Save it, preview the selection again and review it before running.');
+    }
+  }
+
   /** Preview uses the same schema validation and selection rules as the live Excel reader. */
   preview(input: JobInput) {
     if (!this.store.get_workbook(input.workbook_id)) throw new ApiError(404, 'not_found', 'Workbook not found.');
     return this.read(input);
+  }
+
+  /** Resolve only a validated immutable upload and reject the distributed fictional sample before live execution. */
+  live_file_path(input: JobInput) {
+    if (!this.store.get_workbook(input.workbook_id)) throw new ApiError(404, 'not_found', 'Workbook not found.');
+    const file_path = this.file_path(input.workbook_id);
+    const entries = read_workflow_test_cases(input.selection, file_path, { date: input.date, date_column: input.date_column });
+    const has_sample_value = (value: unknown): boolean => typeof value === 'string' ? /^DEMO(?:$|_)/.test(value) :
+      !!value && typeof value === 'object' && Object.values(value).some(has_sample_value);
+    if (entries.some(entry => has_sample_value(entry.data))) {
+      throw new ApiError(422, 'sample_values', 'Replace all DEMO sample values with your approved JDE test data before running.');
+    }
+    return file_path;
   }
 
   private read(input: JobInput): CasePreview[] {

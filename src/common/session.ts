@@ -44,6 +44,9 @@ export class JdeSession {
       // The login and dashboard can share a URL; a visible dashboard control proves success.
       await login_page.verify_dashboard_loaded();
     } catch (error) {
+      if (process.env.OTC48_DESKTOP_MODE === '1') {
+        throw new Error(`JDE ${session} sign-in did not complete. Check VPN and credentials.`);
+      }
       // Extra contexts close during workflow cleanup, before Playwright captures
       // the fixture page. Preserve the failing session rather than the main dashboard.
       const visible_text = await this.page.locator('body').innerText({ timeout: 2_000 }).catch(() => 'Page unavailable');

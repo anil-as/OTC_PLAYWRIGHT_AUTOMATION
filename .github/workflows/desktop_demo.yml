@@ -1,24 +1,8 @@
-name: Desktop demo build
+name: Local desktop installer build
 
 on:
+  workflow_call:
   workflow_dispatch:
-  push:
-    branches: ['48', main, master]
-    paths:
-      - 'desktop/**'
-      - 'scripts/desktop_*'
-      - 'src/api/**'
-      - 'src/utils/excel_reader.ts'
-      - 'package*.json'
-      - '.github/workflows/desktop_demo.yml'
-  pull_request:
-    branches: ['48', main, master]
-    paths:
-      - 'desktop/**'
-      - 'scripts/desktop_*'
-      - 'src/api/**'
-      - 'package*.json'
-      - '.github/workflows/desktop_demo.yml'
 
 permissions:
   contents: read
@@ -27,7 +11,7 @@ defaults:
     shell: powershell
 
 jobs:
-  desktop_demo:
+  desktop_app:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -38,11 +22,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run api_test
-      - run: npm run desktop_build
+      - run: node --test scripts/local_reporter_test.cjs
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/update_test.ps1
+      - run: npm run setup_build
       - run: npm run desktop_test
+      - run: npm run setup_test
       - uses: actions/upload-artifact@v4
         with:
-          name: otc_automation_desktop_demo_unsigned_x64
-          path: release/otc_automation_demo.zip
+          name: otc_automation_setup_unsigned_x64
+          path: release/otc_setup.exe
           retention-days: 7
           if-no-files-found: error

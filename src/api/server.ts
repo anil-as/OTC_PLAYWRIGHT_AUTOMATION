@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { create_api } from './app';
+import { create_credential_vault } from './credential_vault';
+import { run_local_playwright } from './local_execution';
 import { createInterface } from 'node:readline';
 
 const data_directory = resolve(process.env.OTC48_API_DATA_DIRECTORY || 'api_data');
@@ -12,8 +14,8 @@ if (!process.env.OTC48_API_TOKEN && !existsSync(token_path)) {
 }
 const token = process.env.OTC48_API_TOKEN || readFileSync(token_path, 'utf8').trim();
 const port = Number(process.env.OTC48_API_PORT || '4310');
-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('OTC48_API_PORT must be an integer between 1 and 65535.');
-const api = create_api({ data_directory, token });
+if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('OTC48_API_PORT must be an integer between 0 and 65535.');
+const api = create_api({ data_directory, token, local_runner: process.env.OTC48_DESKTOP_MODE === '1' ? run_local_playwright : undefined, credential_vault: process.env.OTC48_DESKTOP_MODE === '1' ? create_credential_vault(data_directory) : undefined });
 api.server.once('error', async error => {
   console.error('Local API could not start:', error.message);
   await api.close();
@@ -22,10 +24,12 @@ api.server.once('error', async error => {
 });
 api.server.listen(port, '127.0.0.1', () => {
   api.start_queue();
-  console.info(`Local simulation API: http://127.0.0.1:${port}`);
-  console.info(`Workbook screen: http://127.0.0.1:${port}/`);
+  const address = api.server.address();
+  const listening_port = typeof address === 'object' && address ? address.port : port;
+  console.info(`Local simulation API: http://127.0.0.1:${listening_port}`);
+  console.info(`Workbook screen: http://127.0.0.1:${listening_port}/`);
   console.info(process.env.OTC48_API_TOKEN ? 'Using the configured API token.' : `Local bearer token file: ${token_path}`);
-  console.info('Simulation only. JDE login, VPN access and business submissions are not performed.');
+  console.info(process.env.OTC48_DESKTOP_MODE === '1' ? 'Local desktop execution enabled. VPN must be connected on this computer.' : 'Simulation only. No JDE transactions are performed.');
 });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => { void api.close().catch(() => { process.exitCode = 1; }); });
