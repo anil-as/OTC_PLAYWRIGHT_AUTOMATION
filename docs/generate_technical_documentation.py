@@ -13,7 +13,7 @@ import zipfile
 from xml.etree import ElementTree as E
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'docs' / 'OTC48_Technical_Documentation.docx'
+OUT = ROOT / 'docs' / 'otc48_technical_documentation.docx'
 W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 E.register_namespace('w', W)
@@ -128,7 +128,7 @@ suite_groups = defaultdict(list)
 for case in regression:
     suite_groups[case['file']].append(case)
 package = json.loads((ROOT / 'package.json').read_text(encoding='utf-8'))
-test_source = (ROOT / 'tests/OTC/48/00_OTC48_FULL_WORKFLOW.test.ts').read_text(encoding='utf-8')
+test_source = (ROOT / 'tests/otc/48/00_otc48_full_workflow.test.ts').read_text(encoding='utf-8')
 live_meta = re.findall(r"test\('([^']+)',\s*\{ tag: (\[[^\]]+\]|'[^']+')", test_source)
 date = datetime.now().strftime('%d %B %Y')
 
@@ -154,15 +154,15 @@ toc_content = sub(toc_container, 'sdtContent')
 paragraph('Use the links below to navigate. Headings are also available in Word’s Navigation Pane.', parent=toc_content)
 
 heading('1. Project overview and execution model', newpage=True)
-paragraph('The project automates a domestic order-to-cash sequence in JD Edwards EnterpriseOne using TypeScript and Playwright. The primary runnable path creates a sales order, prepares stock, releases holds, builds and confirms a load, then submits freight, invoicing and sales-update reports. The implemented sequence ends with Sales Update submission; it does not include cash receipt, customer payment or an independent accounting reconciliation.')
+paragraph('The project automates a domestic order-to-cash sequence in JD Edwards EnterpriseOne using TypeScript and Playwright. The primary runnable path creates a sales order, prepares stock, releases holds, builds and confirms a load, then submits freight, invoicing and sales_update reports. The implemented sequence ends with Sales Update submission; it does not include cash receipt, customer payment or an independent accounting reconciliation.')
 table(['Layer', 'Responsibility', 'Primary source'], [
-    ['Live runner', 'Tagged TypeScript entry points; full test calls runWorkflowBatch', 'tests/OTC/48/00_OTC48_FULL_WORKFLOW.test.ts'],
-    ['Business pages', 'Step-specific fields, actions and success conditions', 'src/pages/OTC/48/02_… through 15_…'],
-    ['Workflow coordination', 'Batch process barriers, result propagation and report dependency gates', 'src/workflows/OTC/48/batch.ts and freightReports.ts'],
+    ['Live runner', 'Tagged TypeScript entry points; full test calls run_workflow_batch', 'tests/otc/48/00_otc48_full_workflow.test.ts'],
+    ['Business pages', 'Step-specific fields, actions and success conditions', 'src/pages/otc/48/02_… through 15_…'],
+    ['Workflow coordination', 'Batch process barriers, result propagation and report dependency gates', 'src/workflows/otc/48/batch.ts and freight_reports.ts'],
     ['Reusable foundation', 'Forms, virtualized grids, selectors and sessions', 'src/common/{form,grid,locators,session}.ts'],
     ['Shared utilities', 'Loading, messages, Excel, dates, stock preparation and navigation', 'src/utils/'],
-    ['Configuration', 'Active applications, versions, limits and workbook selection', 'src/config/OTC/48.config.ts'],
-    ['Business-readable specifications', 'Numbered feature scenarios and matching step definitions', 'src/features/OTC/48/ and src/steps/'],
+    ['Configuration', 'Active applications, versions, limits and workbook selection', 'src/config/otc/48.config.ts'],
+    ['Business-readable specifications', 'Numbered feature scenarios and matching step definitions', 'src/features/otc/48/ and src/steps/'],
     ['Simulated regressions', 'Local fixtures that exercise automation behavior without JDE', 'tests/regression/'],
 ], [1500, 4200, 3660])
 paragraph('The root playwright.config.ts discovers the TypeScript workflow file. It does not configure a BDD generation/run pipeline. The .feature and .step.ts files document and implement business-readable steps, but their presence does not make every feature tag an independently runnable root test. The live catalog later in this document lists the actual executable entry points.')
@@ -179,7 +179,7 @@ table(['Artifact', 'Role and generation boundary'], [
     ['Workflow TypeScript', 'Coordinates pages and sessions, propagates results and enforces cross-process dependencies. This remains explicitly maintained code.'],
     ['Generated BDD test (possible future integration)', 'An executable adapter that invokes implemented steps. It does not independently design the OTC48 process or replace its orchestration.'],
 ], [2900, 6460])
-paragraph('Current execution: npm command → root playwright.config.ts → tagged TypeScript test → pages/workflows → shared helpers → JDE. The full @workflow test calls runWorkflowBatch in batch.ts. The installed BDD dependencies and existing features do not constitute an active feature-generation pipeline.')
+paragraph('Current execution: npm command → root playwright.config.ts → tagged TypeScript test → pages/workflows → shared helpers → JDE. The full @workflow test calls run_workflow_batch in batch.ts. The installed BDD dependencies and existing features do not constitute an active feature-generation pipeline.')
 paragraph('Possible future execution: feature → configured BDD generation → generated test → step definition → existing workflow/pages. A full-workflow scenario could call the existing orchestrator. This is an architectural option, not functionality enabled by this documentation update. It must preserve the root live configuration, tags, isolated outputs and all dependency gates.')
 paragraph('Do not generate a sequence of independent process tests and assume it is equivalent to the full workflow: independent tests do not automatically share authenticated pages, newly created identifiers, preparation state or acknowledgement barriers. Editing feature wording also does not change the current root TypeScript execution path automatically.')
 heading('1.3 Core workflow decisions that must survive any refactoring', 2)
@@ -200,32 +200,32 @@ steps([
     'Keep the original recording under the matching numbered process. Replace sample order/load values with runtime inputs or returned workflow results; keep active program IDs and versions in 48.config.ts.',
     'Implement or extend the matching page using the four shared foundation modules and shared loading/message handlers. Add explicit completion checks and preserve no-replay behavior.',
     'Write business-readable feature scenarios and matching step definitions. Keep page actions reusable by the tagged TypeScript entry points.',
-    'Integrate the process into batch.ts or freightReports.ts as appropriate, preserving data associations, session ownership, prerequisite gates and failure cleanup. Add a standalone tagged entry point only when its required inputs and dependencies are defined.',
+    'Integrate the process into batch.ts or freight_reports.ts as appropriate, preserving data associations, session ownership, prerequisite gates and failure cleanup. Add a standalone tagged entry point only when its required inputs and dependencies are defined.',
     'Run type checking and relevant simulated regressions. Review live command discovery and validate against JDE only as authorized; a recording or generated file alone is not proof of correct execution.',
 ])
 
 heading('2. Shared foundations and transition handling', newpage=True)
 table(['Foundation', 'Important responsibilities'], [
-    ['form.ts', 'JdeForm for iframe forms; JdePopupForm/DataBrowserForm for popup pages; BatchReport for version selection, literal criteria and output transitions; verifyReportField for normalized labels.'],
+    ['form.ts', 'JdeForm for iframe forms; JdePopupForm/DataBrowserForm for popup pages; BatchReport for version selection, literal criteria and output transitions; verify_report_field for normalized labels.'],
     ['grid.ts', 'JdeGrid discovers semantic column indexes, reveals virtualized columns, activates cells and commits field-exit validation. Row IDs identify business records rather than incidental DOM position.'],
     ['locators.ts', 'Centralized DOM contracts, frame selectors, progress indicators and process-specific selector groups.'],
     ['session.ts', 'JdeSession authentication and isolated third-session lifecycle. Secondary/third credential pairs can fall back to primary credentials while retaining isolated browser contexts.'],
 ], [2200, 7160])
 steps([
     'Use shared loading checks before/after actions. Shell and application indicators are checked together and rechecked until idle.',
-    'Use formField for header fields when QBE fields expose the same accessible name. It excludes names beginning with qbe.',
-    'Use checkAction for inquiries that stay on the current form; use actionAndContinue or submitAndContinue with a destination-specific predicate for transitions and saves.',
+    'Use form_field for header fields when QBE fields expose the same accessible name. It excludes names beginning with qbe.',
+    'Use check_action for inquiries that stay on the current form; use action_and_continue or submit_and_continue with a destination-specific predicate for transitions and saves.',
     'Read JDE issue counts and details. Real errors abort. Warning confirmations are bounded by the original issue budget; acknowledgement does not permit unlimited retries.',
     'Once completion succeeds, never submit again. A temporarily unreadable navigation snapshot is retried as a read, not recovered by replaying a transaction.',
 ])
 paragraph('Navigation interruptions', 'Heading2')
-paragraph('jdeMessages.ts handles bounded read recovery when execution contexts are destroyed or frames detach. Confirm Load and report snapshots also tolerate document replacement. Trailer/Seal’s applicationClosed check returns “not yet confirmed” for recognized navigation interruptions and lets the bounded destination poll read again. Unrelated script failures and closed-browser errors remain failures.')
-paragraph('Sales-header template transitions use normalized visible #formHeading or #jdeFormTitle text and the Close control. Cached hidden titles must not block destination recognition. Closing templates must reach detail entry; it is not another header submission.')
+paragraph('jde_messages.ts handles bounded read recovery when execution contexts are destroyed or frames detach. Confirm Load and report snapshots also tolerate document replacement. Trailer/Seal’s application_closed check returns “not yet confirmed” for recognized navigation interruptions and lets the bounded destination poll read again. Unrelated script failures and closed-browser errors remain failures.')
+paragraph('Sales-header template transitions use normalized visible #form_heading or #jde_form_title text and the Close control. Cached hidden titles must not block destination recognition. Closing templates must reach detail entry; it is not another header submission.')
 paragraph('Hold Code capture reads visibility and value atomically in one browser evaluation. Separate visibility/value calls could wait on a field removed during header navigation and prevent the destination check from running. Only recognized navigation reads are retried; real hold warnings still require a captured code.')
 
 heading('3. Session coordination and performance', newpage=True)
 table(['Phase', 'Main session', 'Secondary / optional third'], [
-    ['Startup / stock', 'Login and start sales header entry', 'Login; one availability pass; adjustments if needed; remove required holds'],
+    ['Startup / stock', 'login and start sales header entry', 'Login; one availability pass; adjustments if needed; remove required holds'],
     ['Detail entry', 'Enter ready lots as their stock and hold conditions are acknowledged', 'Release readiness per lot; continue remaining preparation'],
     ['Order save / holds', 'Wait for full preparation before final order save; release captured order holds', 'Password lookup only after inventory/hold work completes'],
     ['Load processing', 'Acknowledgment, build, approve, trailer/seal, picks, load confirmation', 'Idle after owned hold applications close'],
@@ -236,7 +236,7 @@ table(['Phase', 'Main session', 'Secondary / optional third'], [
 paragraph('The temporary third session starts only after discovery of more than two distinct new item/branch/lot combinations during the initial availability inquiry. Repeated locations, existing held lots and quantity shortfalls do not count toward that threshold. Its login overlaps remaining inquiry/creation; unique holds are split across secondary and third sessions only after inventory work. The third session closes after its batch, including cleanup on failure.')
 paragraph('Readiness does not remove the final preparation barrier. A successful hold save releases the relevant lot’s locations only after additions are saved. Failures propagate to waiters; password lookup cannot use a page while hold removal is active.')
 heading('3.1 Batch Versions reuse', 2)
-paragraph('In the full workflow, main keeps Batch Versions open for 10 → 11 → 14 → 15; secondary reuses it for 12 → 13. Main closes after Sales Update and secondary after Invoice Edit. Step 04 closes because subsequent steps use different applications. Standalone reports and standalone invoice groups close by default. ReportChainOptions.keepBatchVersionsOpen controls the chained behavior.')
+paragraph('In the full workflow, main keeps Batch Versions open for 10 → 11 → 14 → 15; secondary reuses it for 12 → 13. Main closes after Sales Update and secondary after Invoice Edit. Step 04 closes because subsequent steps use different applications. Standalone reports and standalone invoice groups close by default. ReportChainOptions.keep_batch_versions_open controls the chained behavior.')
 paragraph('Every report replaces Program ID and Version, performs the query and verifies the live values. Data selection is rebuilt for that report; earlier literals are not cached. Logs show reuse/closure and elapsed milliseconds. Four intermediate close/relaunch pairs are avoided, but server responses, validations and required dependencies still consume time. The code does not yet provide uniform internal-action timing for all 15 steps.')
 
 heading('4. Configuration, setup and test data', newpage=True)
@@ -247,12 +247,12 @@ table(['Setting', 'Use'], [
     ['JDE_USER_ID / JDE_PASSWORD', 'Required primary login pair.'],
     ['JDE_SECONDARY_USER_ID / JDE_SECONDARY_PASSWORD', 'Optional complete pair; both blank reuse primary credentials.'],
     ['JDE_THIRD_USER_ID / JDE_THIRD_PASSWORD', 'Optional complete pair for the temporary isolated session.'],
-    ['OTC48_EXCEL_FILE', 'Workbook path; default tests/OTC/48/SalesOrderEntry.xlsx. Explicit relative paths resolve from the working directory.'],
+    ['OTC48_EXCEL_FILE', 'Workbook path; default tests/otc/48/sales_order_entry.xlsx. Explicit relative paths resolve from the working directory.'],
     ['OTC48_TEST_NO', 'Single-case join key, default 1, used by standalone readers. Full workflow selection uses OTC48_TEST_NOS.'],
-    ['OTC48_TEST_NOS / OTC48_TEST_DATE / OTC48_TEST_DATE_COLUMN', 'Full-workflow case selection: TestNo list or all (default), optional date filter and date column (default RequestedDate). Preview with npm run test:selection.'],
+    ['OTC48_TEST_NOS / OTC48_TEST_DATE / OTC48_TEST_DATE_COLUMN', 'Full-workflow case selection: TestNo list or all (default), optional date filter and date column (default RequestedDate). Preview with npm run test_selection.'],
     ['OTC48_LOAD_ACCEPTED_DATE', 'Optional MM/DD/YYYY acceptance date; otherwise today in Asia/Kolkata.'],
 ], [4300, 5060])
-paragraph('The root configuration loads .env when present. An .env.example template is not present in this checkout; use the setting tables and source input readers for supported names. Browser contexts are isolated even when the same user credentials are reused. Login diagnostic text redacts credential values and masks form inputs in its screenshot.')
+paragraph('The root configuration loads .env when present. An .env.example template is not present in this checkout; use the setting tables and source input readers for supported names. Browser contexts are isolated even when the same user credentials are reused. login diagnostic text redacts credential values and masks form inputs in its screenshot.')
 heading('4.1 Workbook contract', 2)
 table(['Sheet', 'Columns and cardinality'], [
     ['Header', 'Exactly one selected row: TestNo, BranchPlant, SoldTo, ShipTo, CustomerPO, RequestedDate, VehicleType, ModeOfTrn, CarrierNumber.'],
@@ -278,63 +278,63 @@ cases = [
 ('01', 'Sessions and lot preparation', 'P41202, P4114, P4108; versions use JDE defaults', 'Main, secondary; conditional third', 'Validated Header/Detail demand and configured login pairs.',
  ['Start isolated sessions and overlap main login/header work with secondary inventory work.', 'Aggregate repeated item/branch/lot/location demand; reject mixed units for the same inventory identity.', 'Read initial On Hand and Lot Status Code in one P41202 pass; blank On Hand is zero.', 'Create/adjust only shortfalls in P4114, grouping documents by branch and committing each populated row via the following blank row.', 'Remove held existing/new lot holds once per item/branch/lot in P4108; acknowledge W4108C Location Lot Status Update if shown.'],
  ['Available is not the stock comparison column. Held lots require release even if stock is sufficient.', 'Readiness uses initial On Hand plus acknowledged additions; there is no second availability pass.', 'Third-session threshold and cleanup rules in section 3 apply; the full barrier remains before order submission.'],
- 'npm run sessions', 'src/pages/OTC/48/03_HOLD_PROCESS.ts; src/utils/LotPreparation.ts, LotAvailability.ts, InventoryAdjustment.ts, LotHoldRemoval.ts'),
+ 'npm run sessions', 'src/pages/otc/48/03_hold_process.ts; src/utils/lot_preparation.ts, lot_availability.ts, inventory_adjustment.ts, lot_hold_removal.ts'),
 ('02', 'Sales Order Entry', 'P42101 / ODC0002', 'Main', 'Header, sorted Detail rows; inventory readiness callbacks.',
  ['Open Add and enter Sold To, Ship To, Customer PO, branch and RequestedDate.', 'Save the header, confirm reported permitted warnings, recognize and close templates when displayed.', 'Read OrderDate and calculate promised delivery as OrderDate + 14 calendar days.', 'Enter detail quantities, U/M, item, optional price and location; wait for lot readiness before lot/date fields.', 'Wait for full preparation, submit once with bounded warnings, capture the new order and hold codes, cancel the following blank order and close.'],
  ['Success requires a changed nonblank Previous Order Number, not merely a visible field.', 'Captured hold codes feed the password/release handoff; a template transition is not another order save.', 'Input validation preserves explicit zero price and leading-zero identifiers.'],
- 'npm run sales', 'src/pages/OTC/48/02_SALES_ORDER_ENTRY.ts'),
+ 'npm run sales', 'src/pages/otc/48/02_sales_order_entry.ts'),
 ('03', 'Order hold lookup and release', 'P42090; P43070 / ODC0001', 'Secondary lookup; main release', 'Current order, captured hold codes and Header BranchPlant; stock/hold preparation finished.',
  ['Queue lookup of each captured hold code and branch in secondary while main can continue safe work.', 'Find and activate the matching record, open its password and read the unmasked value.', 'Return to the hold inquiry and close the owned password application after lookups.', 'Use the retrieved password to release each order hold in main.', 'Verify tracked release outcomes and close the release application.'],
  ['Do not print password values in diagnostic logs or use a page concurrently with lot hold removal.', 'Standalone release requires the configured existing order and hold; lookup-only does not release an order.', 'A preparation/lookup failure must propagate before dependent release.'],
- 'npm run hold-password / npm run hold-release', 'src/pages/OTC/48/03_HOLD_PROCESS.ts'),
+ 'npm run hold_password / npm run hold_release', 'src/pages/otc/48/03_hold_process.ts'),
 ('04', 'Print sales order acknowledgment', 'R5542565A / ODC0001 via bv', 'Main', 'Current sales order after required holds are released.',
  ['Open Batch Versions and query the configured program/version.', 'Select its version and enable Data Selection.', 'Replace the recorded order-number literal with the current order.', 'Submit through the configured output/printer screens.', 'Require return to Batch Versions and close before switching to load building.'],
  ['Order scoping uses the current workflow number, not recording examples.', 'Outcome is acknowledgment submission; it is not proof of a printed physical document or completed background job.'],
- 'npm run print-ack', 'src/pages/OTC/48/04_PRINT_ACK.ts'),
+ 'npm run print_ack', 'src/pages/otc/48/04_print_ack.ts'),
 ('05', 'Load Build', 'P4915 / ODC0012', 'Main', 'Current order; Header VehicleType, ModeOfTrn and CarrierNumber.',
  ['Find shipments for the current order and capture a returned shipment.', 'Open Work with Loads and the load header.', 'Enter configured vehicle type, transport mode and carrier.', 'Capture the newly built load number and select its shipment records.', 'Submit once, return to Work with Loads and close owned forms.'],
  ['The returned load number is passed to approval, trailer/seal, confirmation and freight steps.', 'Do not reuse a sample order/load from a recording.'],
- 'npm run test:load (builds and approves)', 'src/pages/OTC/48/05_LOAD_BUILD.ts'),
+ 'npm run test_load (builds and approves)', 'src/pages/otc/48/05_load_build.ts'),
 ('06', 'Tender, accept and approve load', 'P4960 / ODC0012', 'Main', 'New load; valid configured acceptance date or today in Asia/Kolkata.',
  ['Filter and select the current load using its semantic Load Number column.', 'Tender the selected load.', 'Accept its tender with the valid Date Accepted.', 'Submit the approval action once.', 'Close the application and retain the submitted result.'],
  ['Approval and Confirm Load use different P4960 versions.', 'Result records approval submission rather than inventing an independently verified final status code.'],
- 'npm run test:load (includes this after build)', 'src/pages/OTC/48/06_APPROVE_LOAD.ts'),
+ 'npm run test_load (includes this after build)', 'src/pages/otc/48/06_approve_load.ts'),
 ('07', 'Trailer and seal', 'P5549380 / ODC0001', 'Main', 'Approved load; Others.VehicleID and Others.SealNumber.',
  ['Open Add and wait for the Seals Revision title and OK control.', 'Fill the current Load Number and Trailer ID using header fields excluding QBE controls.', 'Enter the seal in the unique recorded grid editor and commit its field exit.', 'Submit OK once and recognize inquiry, blank entry or application exit.', 'Close the application when required and verify its controls disappear.'],
  ['A visible Trailer ID alone does not prove entry readiness because inquiry exposes the same field.', 'Document replacement during application-closure reads is retried as a read; no save replay.', 'Other script errors and JDE errors remain fatal.'],
- 'npm run test:trailer-seal', 'src/pages/OTC/48/07_TRAILER_SEAL.ts'),
+ 'npm run test_trailer_seal', 'src/pages/otc/48/07_trailer_seal.ts'),
 ('08', 'Pick Confirm', 'P4205 / ODC0002; order type S1', 'Main', 'Current order after trailer/seal processing.',
  ['Filter current Order Number and configured Order Type on every Find.', 'Open a returned group with Select.', 'Select all fetched confirmation lines and verify row checkboxes.', 'Submit OK with destination/message checks, then Find again.', 'Continue until an explicit empty result, then close.'],
  ['No hardcoded three-pass loop; configured safety cap is 100 batches.', 'Header checkbox names can switch between Select all fetched records and Clear all fetched records.', 'Missing or unsettled rows are not completion; already confirmed groups must not be resubmitted.'],
- 'npm run pick-confirm', 'src/pages/OTC/48/08_PICK_CONFIRM.ts'),
+ 'npm run pick_confirm', 'src/pages/otc/48/08_pick_confirm.ts'),
 ('09', 'Confirm Load', 'P4960 / ODC0002', 'Main', 'Current load after all pending picks are confirmed.',
  ['Select (new) query, filter the load and verify its sole returned row.', 'Use Row > Confirm Load.', 'Read stable heading/control snapshots and advance OK only after an acknowledged form transition.', 'Select all fetched lines when present; after loading and a stable enabled form, an empty confirmation grid can continue without selection.', 'Recognize return to inquiry, refresh Find once, close and report confirmation submission.'],
  ['At most 10 confirmation forms; an immediate unacknowledged repeat is blocked.', 'Exactly one Invalid Version error may be acknowledged once per submission sequence only on active confirmation forms. Mixed, other, persistent and inquiry errors stop.', 'Returning to an earlier form identity is valid after intervening acknowledged transitions. Empty rows do not establish final business status.'],
- 'npm run confirm-load', 'src/pages/OTC/48/09_CONFIRM_LOAD.ts'),
+ 'npm run confirm_load', 'src/pages/otc/48/09_confirm_load.ts'),
 ('10', 'Freight Update and source readiness', 'R4981 / ODC0001; Data Browser F4981', 'Main report; secondary lookup', 'Header ShipTo, current load and order.',
  ['Set Freight Update criterion 1 to Ship To and criterion 3 to the load.', 'Submit the report and retain Batch Versions for the full chain.', 'Open one owned F4981 inquiry in idle secondary and filter current order.', 'If explicitly empty, refresh only Find every 3 seconds for up to 120 seconds; never submit R4981 again.', 'Read the first matching row’s BP, OF and Original Order Type before closing owned popups.'],
  ['Verify the row Order Number; a missing column differs from a valid blank value.', 'Resolve all semantic column indexes before virtual scrolling; log source heading/index/value mapping.', 'Timeout directs the operator to R4981 job status/output. Report acknowledgement alone is not asynchronous completion.'],
- 'npm run freight-update (report only; lookup belongs to full workflow)', 'src/pages/OTC/48/10_FREIGHT_UPDATE.ts; 11_ALLOCATE_FREIGHT_TO_REVENUE_BUSINESS_UNIT.ts'),
+ 'npm run freight_update (report only; lookup belongs to full workflow)', 'src/pages/otc/48/10_freight_update.ts; 11_allocate_freight_to_revenue_business_unit.ts'),
 ('11', 'Allocate freight to revenue business unit', 'R554982A / ODC0002', 'Main', 'Verified F4981 first-row inputs for the current order.',
  ['Reuse or open Batch Versions and verify program/version.', 'Bind criteria 1–3 by selected F4981 field aliases: BLPB, OVFH and ODCT, regardless of row order.', 'Select criterion 4 uniquely by F4981/DOCO label and discovered option index.', 'Write source literals, preserving valid blank flags/type and remaining version defaults.', 'Submit and wait for the acknowledged Batch Versions destination before Preference can begin.'],
  ['Grid BP maps to BLPB; OF to OVFH; Orig Do Ty to ODCT. Or Ty and OV are different fields.', 'Duplicate option value 9 is not a field identifier. Missing or ambiguous fields stop submission.', 'In the full chain Batch Versions remains open for domestic printing.'],
- 'Included in npm test; no independent root tag entry point', 'src/pages/OTC/48/11_ALLOCATE_FREIGHT_TO_REVENUE_BUSINESS_UNIT.ts; src/workflows/OTC/48/freightReports.ts'),
+ 'Included in npm test; no independent root tag entry point', 'src/pages/otc/48/11_allocate_freight_to_revenue_business_unit.ts; src/workflows/otc/48/freight_reports.ts'),
 ('12', 'Update preference on billable freight', 'R554981A / SCH0001', 'Secondary', 'Current order; successful Allocation submission acknowledgement.',
  ['Wait for Allocation’s acknowledged return before starting this report.', 'Query the configured program/version.', 'Resolve criterion 6 uniquely by F4211/DOCO.', 'Replace its order literal, preserving other defaults.', 'Submit and retain Batch Versions for Invoice Edit in the full chain.'],
  ['Do not submit after Allocation failure.', 'Independent contexts are required; a main/secondary pair sharing one context is rejected.'],
- 'Included in npm test; no independent root tag entry point', 'src/pages/OTC/48/12_UPDATE_PREFERENCE_ON_BILLABLE_FREIGHT.ts; src/workflows/OTC/48/freightReports.ts'),
+ 'Included in npm test; no independent root tag entry point', 'src/pages/otc/48/12_update_preference_on_billable_freight.ts; src/workflows/otc/48/freight_reports.ts'),
 ('13', 'Invoice Edit', 'R5542INV / ODCTST01', 'Secondary', 'Current order; freight reports acknowledged.',
  ['Start Invoice Edit alongside main-session print preparation.', 'Resolve the fourth order operand by descriptive heading and DOCO alias when present.', 'Set equality and the current order literal.', 'Advance Data Selection/output dialogs only by stable form identity, within the six-form cap.', 'Require submission acknowledgement and close secondary Batch Versions to release printing.'],
  ['Never guess option value 9; ambiguous fields stop.', 'The printing gate waits for UI submission acknowledgement and closure, not background job completion.', 'Both started invoice tasks are awaited on success or failure.'],
- 'npm run invoice-edit', 'src/pages/OTC/48/13_INVOICE_EDIT.ts; src/workflows/OTC/48/freightReports.ts'),
+ 'npm run invoice_edit', 'src/pages/otc/48/13_invoice_edit.ts; src/workflows/otc/48/freight_reports.ts'),
 ('14', 'Print Invoice Domestic', 'R55425653 / ODC0001', 'Main', 'Current order; successful Invoice Edit acknowledgement required before final submit.',
  ['Prepare the report in main concurrently with Invoice Edit.', 'Verify the original fourth order clause before changing defaults.', 'Select only recorded criterion 3; unlock it through Advanced and delete it once.', 'Verify the order clause shifted from 4 to 3 and replace its literal; preserve other defaults.', 'Wait at prepared output for Invoice Edit acknowledgement/closure, then submit once.'],
- ['Print failure still waits for started secondary work before teardown. Edit failure prevents final print submission.', 'Full workflow leaves Batch Versions open for Sales Update; standalone invoice groups close both applications.', 'The print-invoice-domestic command includes Invoice Edit rather than bypassing its dependency.'],
- 'npm run invoice-reports / npm run print-invoice-domestic', 'src/pages/OTC/48/14_PRINT_INVOICE_DOMESTIC.ts; src/workflows/OTC/48/freightReports.ts'),
+ ['Print failure still waits for started secondary work before teardown. Edit failure prevents final print submission.', 'Full workflow leaves Batch Versions open for Sales Update; standalone invoice groups close both applications.', 'The print_invoice_domestic command includes Invoice Edit rather than bypassing its dependency.'],
+ 'npm run invoice_reports / npm run print_invoice_domestic', 'src/pages/otc/48/14_print_invoice_domestic.ts; src/workflows/otc/48/freight_reports.ts'),
 ('15', 'Sales Update', 'R42800 / ODC0001', 'Main', 'Current order; both invoice submissions acknowledged.',
  ['Reuse main Batch Versions and query the configured report/version.', 'Recognize locked criterion selectors 4 and 5 even before operand editors exist.', 'Unlock only those defaults through Advanced, reselect and delete once.', 'Verify original criterion 6 shifts to 4 and replace its order literal.', 'Advance recorded output forms by stable identity within the six-form cap; acknowledge submission and close main Batch Versions.'],
  ['Use the recorded header-menu Submit action; do not replace it with a fixed sequence of OK clicks.', 'Result proves accepted submission, not successful completion of the background Sales Update job.'],
- 'npm run sales-update', 'src/pages/OTC/48/15_SALES_UPDATE.ts'),
+ 'npm run sales_update', 'src/pages/otc/48/15_sales_update.ts'),
 ]
 for number, title, program, session, inputs, actions, checks, command, sources in cases:
     heading('TC-OTC48-%s | %s' % (number, title), newpage=True)
@@ -345,50 +345,50 @@ for number, title, program, session, inputs, actions, checks, command, sources i
     bullets(checks)
     paragraph('Implementation reference', 'Heading2')
     paragraph(sources, 'Small')
-    paragraph('Traceability: matching numbered feature, page and step files exist for this process, except session setup uses shared session handling and inventory preparation is coordinated by the hold page. Original workflow recordings are numbered 03–15 under scripts/original-recordings/OTC/48; shared inventory recordings are under scripts/original-recordings/utils.', 'Small')
+    paragraph('Traceability: matching numbered feature, page and step files exist for this process, except session setup uses shared session handling and inventory preparation is coordinated by the hold page. Original workflow recordings are numbered 03–15 under scripts/original_recordings/otc/48; shared inventory recordings are under scripts/original_recordings/utils.', 'Small')
 
 heading('6. Live test catalog and commands', newpage=True)
 paragraph('%d executable live tests were discovered in the root workflow file. Run commands from the project root. These commands can change JDE business data; an existing-order command requires the appropriate business stage, not merely a numeric identifier. Running npm test again creates a new workflow order; it is not a resume operation.' % len(live))
 commands = [
 ('npm test', '@workflow', 'Full 15-step batch flow; creates orders/loads for selected workbook cases.'),
-('npm run test:selection', '@selection', 'Preview selected Excel cases without JDE transactions.'),
+('npm run test_selection', '@selection', 'Preview selected Excel cases without JDE transactions.'),
 ('npm run login', '@login', 'Authentication/dashboard check; no sales order creation.'),
 ('npm run sessions', '@sessions', 'Stock/session readiness; may create inventory adjustments or remove holds. Third session is conditional despite the historical test title.'),
 ('npm run sales', '@sales', 'Order creation with inventory preparation and password lookup; does not continue through the full load/report sequence.'),
-('npm run hold-password', '@hold-password', 'OTC48_HOLD_CODE; branch override or selected Header BranchPlant.'),
-('npm run hold-release', '@hold-release', 'OTC48_HOLD_ORDER_NUMBER, OTC48_HOLD_CODE; branch override or Header.'),
-('npm run print-ack', '@print-ack', 'OTC48_ACK_ORDER_NUMBER.'),
-('npm run test:load', '@load-process', 'OTC48_LOAD_ORDER_NUMBER; Header load inputs; builds and approves a load.'),
-('npm run test:trailer-seal', '@trailer-seal', 'OTC48_TRAILER_LOAD_NUMBER; selected Others.VehicleID and SealNumber.'),
-('npm run pick-confirm', '@pick-confirm', 'OTC48_PICK_ORDER_NUMBER; configured order type.'),
-('npm run confirm-load', '@confirm-load', 'OTC48_CONFIRM_LOAD_NUMBER; prerequisite picks/business state ready.'),
-('npm run freight-update', '@freight-update', 'OTC48_FREIGHT_LOAD_NUMBER; ShipTo from selected Header.'),
-('npm run invoice-edit', '@invoice-edit', 'OTC48_INVOICE_ORDER_NUMBER; independent secondary login.'),
-('npm run invoice-reports', '@invoice-reports', 'OTC48_INVOICE_ORDER_NUMBER; edit/print pair in isolated contexts.'),
-('npm run print-invoice-domestic', '@print-invoice-domestic', 'Same edit/print test as invoice-reports; not an independent print-only path.'),
-('npm run sales-update', '@sales-update', 'OTC48_SALES_UPDATE_ORDER_NUMBER; earlier prerequisites ready.'),
+('npm run hold_password', '@hold_password', 'OTC48_HOLD_CODE; branch override or selected Header BranchPlant.'),
+('npm run hold_release', '@hold_release', 'OTC48_HOLD_ORDER_NUMBER, OTC48_HOLD_CODE; branch override or Header.'),
+('npm run print_ack', '@print_ack', 'OTC48_ACK_ORDER_NUMBER.'),
+('npm run test_load', '@load_process', 'OTC48_LOAD_ORDER_NUMBER; Header load inputs; builds and approves a load.'),
+('npm run test_trailer_seal', '@trailer_seal', 'OTC48_TRAILER_LOAD_NUMBER; selected Others.VehicleID and SealNumber.'),
+('npm run pick_confirm', '@pick_confirm', 'OTC48_PICK_ORDER_NUMBER; configured order type.'),
+('npm run confirm_load', '@confirm_load', 'OTC48_CONFIRM_LOAD_NUMBER; prerequisite picks/business state ready.'),
+('npm run freight_update', '@freight_update', 'OTC48_FREIGHT_LOAD_NUMBER; ShipTo from selected Header.'),
+('npm run invoice_edit', '@invoice_edit', 'OTC48_INVOICE_ORDER_NUMBER; independent secondary login.'),
+('npm run invoice_reports', '@invoice_reports', 'OTC48_INVOICE_ORDER_NUMBER; edit/print pair in isolated contexts.'),
+('npm run print_invoice_domestic', '@print_invoice_domestic', 'Same edit/print test as invoice_reports; not an independent print-only path.'),
+('npm run sales_update', '@sales_update', 'OTC48_SALES_UPDATE_ORDER_NUMBER; earlier prerequisites ready.'),
 ]
 table(['Command', 'Tag', 'Inputs / scope'], commands, [2450, 2200, 4710])
-paragraph('Allocation and Preference currently have page/feature/step implementations but no independently tagged tests in the root workflow file. There is also no separate root @approve-load test: test:load combines build and approval. Scripts test:dry, test:smoke and test:jde are not configured. TAGS and WORKERS environment variables are not explicitly read by this runner; use Playwright flags when selecting tests or setting workers.')
+paragraph('Allocation and Preference currently have page/feature/step implementations but no independently tagged tests in the root workflow file. There is also no separate root @approve_load test: test_load combines build and approval. Scripts test:dry, test:smoke and test:jde are not configured. TAGS and WORKERS environment variables are not explicitly read by this runner; use Playwright flags when selecting tests or setting workers.')
 heading('6.1 Recommended validation order', 2)
 code('npm run typecheck\nnpx playwright test --config tests/regression/playwright.config.ts\nnpm run login\nnpm test')
-paragraph('For a targeted code change, first run the relevant simulated suite. Example: npx playwright test --config tests/regression/playwright.config.ts trailer-seal.spec.ts --workers 1. For discovery only, use npx playwright test --list or append --list to the regression command. Discovery does not execute transactions.')
+paragraph('For a targeted code change, first run the relevant simulated suite. Example: npx playwright test --config tests/regression/playwright.config.ts trailer_seal.spec.ts --workers 1. For discovery only, use npx playwright test --list or append --list to the regression command. Discovery does not execute transactions.')
 paragraph('PowerShell environment example', 'Heading2')
-code("$env:OTC48_TEST_NO = '1'\n$env:OTC48_INVOICE_ORDER_NUMBER = '<existing-ready-order>'\nnpm run invoice-reports")
+code("$env:OTC48_TEST_NO = '1'\n$env:OTC48_INVOICE_ORDER_NUMBER = '<existing-ready-order>'\nnpm run invoice_reports")
 paragraph('Replace placeholders with appropriate existing records. Do not copy order numbers from recordings. Worker concurrency runs separate tests; it does not increase the sessions inside one workflow and can create competing live transactions if applied indiscriminately.')
 
 heading('6.2 Runtime inputs for a particular process', 2)
 paragraph('Runtime inputs are already supported through environment variables read when a standalone command starts. The runner does not currently provide an interactive process menu or automatically prompt for missing inputs. The following PowerShell examples add terminal prompts without changing .env or the feature files; they are live submission commands, not previews.')
 paragraph('Process 10 only: supply an existing load; select the Excel case supplying Header.ShipTo. The command logs in and submits Freight Update; it does not first create an order or load.')
-code('$env:OTC48_FREIGHT_LOAD_NUMBER = Read-Host "Enter existing load number"\n$env:OTC48_TEST_NO = Read-Host "Enter Excel test number for Ship To"\nnpm run freight-update')
+code('$env:OTC48_FREIGHT_LOAD_NUMBER = Read-Host "Enter existing load number"\n$env:OTC48_TEST_NO = Read-Host "Enter Excel test number for Ship To"\nnpm run freight_update')
 paragraph('Process 15 only: supply an existing sales order whose prerequisite processes are ready.')
-code('$env:OTC48_SALES_UPDATE_ORDER_NUMBER = Read-Host "Enter existing sales order number"\nnpm run sales-update')
+code('$env:OTC48_SALES_UPDATE_ORDER_NUMBER = Read-Host "Enter existing sales order number"\nnpm run sales_update')
 paragraph('PowerShell environment values are inherited by the launched runner and take precedence over matching .env values. They remain in that terminal session until changed or removed. To clear the example inputs after use:')
 code('Remove-Item Env:OTC48_FREIGHT_LOAD_NUMBER -ErrorAction SilentlyContinue\nRemove-Item Env:OTC48_TEST_NO -ErrorAction SilentlyContinue\nRemove-Item Env:OTC48_SALES_UPDATE_ORDER_NUMBER -ErrorAction SilentlyContinue')
 table(['Execution mode', 'Input and dependency contract'], [
     ['Full workflow', 'Select workbook cases; created order/load results flow between processes. Running it again is a new run, not a checkpoint resume.'],
     ['Standalone process', 'Supply the existing identifier and any required workbook fields. Selection skips unrelated earlier processes, but the record must already satisfy business prerequisites.'],
-    ['Standalone process group', 'Required dependencies remain. print-invoice-domestic executes the Invoice Edit/print pair; test:load builds and approves a load.'],
+    ['Standalone process group', 'Required dependencies remain. print_invoice_domestic executes the Invoice Edit/print pair; test_load builds and approves a load.'],
     ['Interactive launcher (not implemented)', 'Could ask for a process and only its required inputs, validate them and launch its existing tagged test through the root config. No such menu or new command is introduced here.'],
 ], [2700, 6660])
 paragraph('Do not assume an arbitrary feature step can run independently. Steps that read current workflow state require that state to have been created or explicitly supplied through a supported standalone entry point. Processes 11 and 12 currently have no standalone root command. Runtime input support and BDD test generation are separate capabilities.')
@@ -406,10 +406,10 @@ table(['Control', 'Current value / behavior'], [
 paragraph('Increasing a whole-test deadline prevents premature failure but does not speed up JDE. Multiple sessions overlap only independent work. Inventory changes, server response times and warnings vary between runs. Report elapsed times include preparation and dependency waits and cannot simply be summed when reports overlap.')
 table(['Artifact / command', 'Purpose'], [
     ['playwright-report/; npx playwright show-report', 'Root HTML report for test outcomes, steps and attachments. Root reporters are list and HTML, not Cucumber JSON.'],
-    ['test-results/live/<run-id>/…/trace.zip; npx playwright show-trace <path>', 'Retained failure trace in a unique live-run directory, separate from simulated tests. Workers inherit the run ID. Use the exact trace path from the failure log.'],
+    ['test_results/live/<run-id>/…/trace.zip; npx playwright show-trace <path>', 'Retained failure trace in a unique live-run directory, separate from simulated tests. Workers inherit the run ID. Use the exact trace path from the failure log.'],
     ['error-context.md / diagnostic attachments', 'Available failure context; additional screenshots/details are attached for selected readiness/login failures, not guaranteed for every failing action.'],
     ['Business result JSON attachments', 'Order/load, stock preparation, confirmation and report submission records where the test attaches them.'],
-    ['Regression output', 'tests/regression/playwright.config.ts uses list reporting and test-results/regression output; it does not share live transactions or the root test matcher.'],
+    ['Regression output', 'tests/regression/playwright.config.ts uses list reporting and test_results/regression output; it does not share live transactions or the root test matcher.'],
 ], [3700, 5660])
 table(['Symptom', 'Interpretation and next action'], [
     ['All actions logged but test failed', 'Check overall timeout or cleanup errors. A completed UI action does not reverse a test timeout and a failed test does not roll back JDE transactions.'],
@@ -425,44 +425,44 @@ table(['Symptom', 'Interpretation and next action'], [
 heading('8. Regression coverage and maintenance', newpage=True)
 paragraph('Local regressions use browser fixtures or simulated operations instead of JDE transactions. They exercise code behavior, including failures, and do not establish that a live JDE version or job is healthy. The following suite summary and complete case appendix are generated from Playwright discovery for this repository snapshot.')
 summaries = {
- 'approve-load.spec.ts': 'Load tender/accept/approval flow and invalid acceptance dates.',
- 'confirm-load.spec.ts': 'Form identity, warnings, error allowance boundaries, navigation interruptions, late inquiry, cycles, delayed/empty lines and guarded submission.',
- 'data-browser.spec.ts': 'Isolated Data Browser setup and lifecycle behavior.',
+ 'approve_load.spec.ts': 'Load tender/accept/approval flow and invalid acceptance dates.',
+ 'confirm_load.spec.ts': 'Form identity, warnings, error allowance boundaries, navigation interruptions, late inquiry, cycles, delayed/empty lines and guarded submission.',
+ 'data_browser.spec.ts': 'Isolated Data Browser setup and lifecycle behavior.',
  'fastpath.spec.ts': 'Application readiness and guarded launch behavior.',
  'freight.spec.ts': 'Report criteria, version reuse, allocation-before-preference gates, F4981 aliases/blanks/readiness and owned popup cleanup.',
- 'invoice-reports.spec.ts': 'Concurrent preparation, edit-before-print gate, errors, ambiguous criteria, JDE markup and Batch Versions lifecycle.',
- 'jde-messages.spec.ts': 'JDE issue parsing, errors, warnings, bounded confirmations and destination behavior.',
- 'jde-navigation.spec.ts': 'Transient navigation-safe reads and strict handling of unrelated failures.',
- 'load-build-excel.spec.ts': 'Workbook load inputs and validation.',
- 'load-build-selection.spec.ts': 'Current-order shipment selection and load assignment.',
+ 'invoice_reports.spec.ts': 'Concurrent preparation, edit-before-print gate, errors, ambiguous criteria, JDE markup and Batch Versions lifecycle.',
+ 'jde_messages.spec.ts': 'JDE issue parsing, errors, warnings, bounded confirmations and destination behavior.',
+ 'jde_navigation.spec.ts': 'Transient navigation-safe reads and strict handling of unrelated failures.',
+ 'load_build_excel.spec.ts': 'Workbook load inputs and validation.',
+ 'load_build_selection.spec.ts': 'Current-order shipment selection and load assignment.',
  'loading.spec.ts': 'Aggregated loaders, replacements and readiness waits.',
- 'lot-availability.spec.ts': 'On Hand/lot-status reading, dependencies, reusable inquiry and scoped queries.',
- 'lot-inventory-actions.spec.ts': 'Inventory adjustment rows/documents and lot hold-save destinations.',
- 'lot-preparation.spec.ts': 'Demand aggregation, shortfalls, decimal quantities, hold deduplication and readiness.',
- 'pick-confirm.spec.ts': 'Pending-group iteration, selection, explicit empty completion and repeat guards.',
- 'sales-order-details.spec.ts': 'Excel detail mapping and grid-entry rules.',
- 'sales-order-header.spec.ts': 'Direct/template header destinations, warnings, hidden titles and non-heading JDE title markup.',
- 'sales-order-submit.spec.ts': 'Changed nonblank previous-order completion and safe warning handling.',
- 'sales-update.spec.ts': 'Recorded clause unlock/delete, shifted order criterion, output acknowledgements and fatal errors.',
- 'session-preparation.spec.ts': 'Login overlap, conditional third session, unique new-lot threshold, failure propagation and cleanup.',
- 'submission-response.spec.ts': 'Successful responses, HTTP failures, pending responses and actions without a matching request; no automatic submission replay.',
- 'trailer-seal.spec.ts': 'Others workbook validation, revision readiness, post-save destinations, navigation reads and no duplicate saves.',
+ 'lot_availability.spec.ts': 'On Hand/lot-status reading, dependencies, reusable inquiry and scoped queries.',
+ 'lot_inventory_actions.spec.ts': 'Inventory adjustment rows/documents and lot hold-save destinations.',
+ 'lot_preparation.spec.ts': 'Demand aggregation, shortfalls, decimal quantities, hold deduplication and readiness.',
+ 'pick_confirm.spec.ts': 'Pending-group iteration, selection, explicit empty completion and repeat guards.',
+ 'sales_order_details.spec.ts': 'Excel detail mapping and grid-entry rules.',
+ 'sales_order_header.spec.ts': 'Direct/template header destinations, warnings, hidden titles and non-heading JDE title markup.',
+ 'sales_order_submit.spec.ts': 'Changed nonblank previous-order completion and safe warning handling.',
+ 'sales_update.spec.ts': 'Recorded clause unlock/delete, shifted order criterion, output acknowledgements and fatal errors.',
+ 'session_preparation.spec.ts': 'login overlap, conditional third session, unique new-lot threshold, failure propagation and cleanup.',
+ 'submission_response.spec.ts': 'Successful responses, HTTP failures, pending responses and actions without a matching request; no automatic submission replay.',
+ 'trailer_seal.spec.ts': 'Others workbook validation, revision readiness, post-save destinations, navigation reads and no duplicate saves.',
 }
 table(['Suite', 'Cases', 'Coverage focus'], [(name, len(items), summaries.get(name, 'See complete discovered titles in Appendix B.')) for name, items in sorted(suite_groups.items())], [3150, 650, 5560])
 heading('8.1 Extension rules', 2)
 bullets(['Read AGENTS.md before making changes. Keep src/common restricted to its four foundation modules; place OTC-specific logic in pages/workflows.', 'Add active application IDs and versions to the step-ordered config. Add a matching numbered page, feature, step and recording for a new process.', 'Use current order/load identifiers from returned results. Verify selected rows and semantic fields before changing literals.', 'Reuse shared loaders and message checks with an explicit completion predicate. Preserve warning budgets and no-replay rules.', 'Add a meaningful local regression for new navigation/destination/error behavior. Run typecheck and relevant suites before live validation.', 'Keep .env and credential values out of shared artifacts. Treat business traces and workbook data as environment-sensitive.', 'Regenerate this document with python docs/generate_technical_documentation.py after changes. The generator uses Python standard libraries and Playwright --list only.'])
 
 heading('8.2 AI-assisted maintenance: implemented healer workflow', 2)
-paragraph('The project provides a custom maintenance agent in .github/agents/otc48-healer.agent.md and a regression validation harness in scripts/healer/check.cjs. This is an agent-assisted development workflow, not automatic live recovery. The agent diagnoses evidence and proposes code edits; the npm command only runs and checks simulated tests. No AI API key or new package is required by the harness. An AI-capable editor/agent supplies the model separately.')
-paragraph('In VS Code with custom-agent support, choose otc48-healer and provide the failing test, local evidence path and relevant simulated suite. Example request: Diagnose the supplied trailer/seal failure, preserve all business assertions, propose a minimal fix, and validate with npm run heal:check -- trailer-seal.spec.ts. In other editors, explicitly provide the agent instruction file as task context; editor discovery itself is not verified by command-line validation.')
-code('npm run heal:test\nnpm run heal:check -- healer-demo.spec.ts\nnpm run heal:check -- trailer-seal.spec.ts\nnpm run heal:check -- --all\nnpm run typecheck')
+paragraph('The project provides a custom maintenance agent in .github/agents/otc48_healer.agent.md and a regression validation harness in scripts/healer/check.cjs. This is an agent-assisted development workflow, not automatic live recovery. The agent diagnoses evidence and proposes code edits; the npm command only runs and checks simulated tests. No AI API key or new package is required by the harness. An AI-capable editor/agent supplies the model separately.')
+paragraph('In VS Code with custom-agent support, choose otc48Healer and provide the failing test, local evidence path and relevant simulated suite. Example request: Diagnose the supplied trailer/seal failure, preserve all business assertions, propose a minimal fix, and validate with npm run heal_check -- trailer_seal.spec.ts. In other editors, explicitly provide the agent instruction file as task context; editor discovery itself is not verified by command-line validation.')
+code('npm run heal_test\nnpm run heal_check -- healer_demo.spec.ts\nnpm run heal_check -- trailer_seal.spec.ts\nnpm run heal_check -- --all\nnpm run typecheck')
 paragraph('Use --all to check all available simulated regression suites, not to execute the live 15-step workflow. This mode continues after individual failures and has a 30-minute overall deadline; targeted checks stop at the first failure and have a two-minute deadline. Both modes use one worker, no retries and the same strict acceptance rules. Passing regressions does not establish complete coverage of every live business path.')
 table(['Control', 'Implemented behavior / boundary'], [
     ['Explicit simulated scope', 'Accepts one existing basename directly inside tests/regression or --all; rejects live paths, traversal and extra CLI flags. Always uses the simulated regression config, one worker, no retries, forbid-only and a bounded run.'],
-    ['Evidence and acceptance', 'Writes JSON results, validation summary and retained failure traces under test-results/healer/<unique-id>. Rejects zero tests, skips, expected failures, retries, test/runner errors and missing reports.'],
+    ['Evidence and acceptance', 'Writes JSON results, validation summary and retained failure traces under test_results/healer/<unique-id>. Rejects zero tests, skips, expected failures, retries, test/runner errors and missing reports.'],
     ['Credential handling', 'Removes inherited JDE/OTC48 environment inputs and Playwright test/reporter overrides from the child process. Does not load .env through the regression config. This is not a network or OS sandbox; inspect simulated suites before running and never add live access to them.'],
     ['Agent repair policy', 'At most three repair attempts; no live replay, skip/fixme, weakened assertions, arbitrary delay increases or business-submit retries. Preserve page ownership, warning budgets, session barriers and acknowledgement checks. Leave a reviewable diff and unresolved defects visible.'],
-    ['Demonstrated repair', 'A local HTML demo failed on obsolete #save-v1 while the snapshot showed Submit and zero submissions. The locator was changed to exact button role/name. The destination, exactly-one-submission and removed-button assertions remained unchanged. The agent-assisted repair is not performed autonomously by heal:check.'],
+    ['Demonstrated repair', 'A local HTML demo failed on obsolete #save-v1 while the snapshot showed Submit and zero submissions. The locator was changed to exact button role/name. The destination, exactly-one-submission and removed-button assertions remained unchanged. The agent-assisted repair is not performed autonomously by heal_check.'],
 ])
 paragraph('The stock Playwright healer describes rerunning failing steps and can mark broken functionality as skipped. This custom workflow deliberately uses stricter project instructions and result checks. Do not replace it with an unrestricted run-all agent or overwrite it during stock agent generation. Official reference: https://playwright.dev/docs/test-agents')
 paragraph('Validation of the harness and local demo does not prove that arbitrary future repairs preserve business behavior, that an editor loaded the agent, or that live JDE succeeded. Review proposed changes; resolve uncertain business outcomes before any separately authorized live rerun.')
@@ -471,7 +471,7 @@ heading('Appendix A. Exact live test titles', newpage=True)
 for idx, case in enumerate(live, 1):
     tags = next((tags for title, tags in live_meta if title == case['title']), 'See source')
     paragraph('LIVE-%02d | %s' % (idx, case['title']), 'Heading2')
-    paragraph('Tags: %s | Source: tests/OTC/48/%s:%d' % (tags, case['file'], case['line']), 'Small')
+    paragraph('Tags: %s | Source: tests/otc/48/%s:%d' % (tags, case['file'], case['line']), 'Small')
 paragraph('Counts and line numbers are discovery metadata, not evidence of passing execution. A changed source file can move line numbers without changing a test’s business meaning.', 'Callout')
 
 heading('Appendix B. Complete local regression case catalog', newpage=True)
@@ -488,11 +488,11 @@ table(['Source', 'Use'], [
     ['AGENTS.md', 'Project-specific engineering rules and active behavioral contracts.'],
     ['package.json / package-lock.json / tsconfig.json', 'Commands, dependency declarations/lock and strict TypeScript compiler scope.'],
     ['playwright.config.ts / tests/regression/playwright.config.ts', 'Separate live and simulated test discovery/output configuration.'],
-    ['src/config/OTC/48.config.ts / src/utils/excelReader.ts / root live tests', 'Supported input names and active application/version/limit configuration; local .env supplies private values.'],
-    ['tests/OTC/48/00_OTC48_FULL_WORKFLOW.test.ts', 'Executable live case definitions, order of work and attachments.'],
-    ['src/features/OTC/48/ / src/steps/ / src/pages/OTC/48/', 'Business-readable specifications, step mapping and UI/business implementation.'],
-    ['src/common/ / src/utils/ / src/workflows/OTC/48/', 'Reusable foundations, shared operations and coordination.'],
-    ['scripts/original-recordings/', 'Original recorded interactions; sample identifiers are not production test inputs.'],
+    ['src/config/otc/48.config.ts / src/utils/excel_reader.ts / root live tests', 'Supported input names and active application/version/limit configuration; local .env supplies private values.'],
+    ['tests/otc/48/00_otc48_full_workflow.test.ts', 'Executable live case definitions, order of work and attachments.'],
+    ['src/features/otc/48/ / src/steps/ / src/pages/otc/48/', 'Business-readable specifications, step mapping and UI/business implementation.'],
+    ['src/common/ / src/utils/ / src/workflows/otc/48/', 'Reusable foundations, shared operations and coordination.'],
+    ['scripts/original_recordings/', 'Original recorded interactions; sample identifiers are not production test inputs.'],
 ], [4750, 4610])
 table(['Term', 'Meaning in this project'], [
     ['OTC48', 'The implemented order-to-cash workflow family and its current 15-process sequence.'],

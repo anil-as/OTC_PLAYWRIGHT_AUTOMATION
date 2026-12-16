@@ -1,0 +1,22 @@
+# Allow only build inputs. Credentials, workbooks and artifacts never enter the context.
+**
+!Dockerfile
+!.dockerignore
+!package.json
+!package-lock.json
+!playwright.config.ts
+!tsconfig.json
+!src/
+!src/**
+!tests/
+!tests/**
+!scripts/
+!scripts/healer/
+!scripts/healer/**
+**/*.xlsx
+**/*.xls
+**/.env
+**/.env.*
+**/node_modules
+**/test_results
+**/playwright_report

@@ -1,0 +1,87 @@
+# Local development API contract. Run `npm run api_start` (Node.js 24+).
+# Windows server package: npm run windows_server_build; npm run windows_server_test.
+# Extract release/otc_windows_server.zip on EC2 and follow quick_start.txt.
+# The service remains loopback-only; no public-hosting authentication is added.
+# Read api_data/api_token locally and replace the placeholder below; never commit a real token.
+# CLI requests use the single-user local token. The workbook screen at / uses an HttpOnly,
+# SameSite=Strict local session cookie and exact same-origin checks; no token copying is needed.
+# This is not public-hosting authentication.
+@base_url = http://127.0.0.1:4310
+@api_token = replace_with_local_token
+@workbook_id = replace_with_upload_id
+@job_id = replace_with_job_id
+
+### Liveness does not probe VPN/JDE. It explicitly reports simulation mode.
+GET {{base_url}}/health
+
+### Download fictional sample data; saving to a file is the client's responsibility.
+GET {{base_url}}/workbooks/template
+Authorization: Bearer {{api_token}}
+
+### Upload raw XLSX bytes (not multipart). Replace the local file reference.
+# Maximum 5 MiB, 200 cases, 2000 detail lines. Metadata and files persist under api_data.
+POST {{base_url}}/workbooks
+Authorization: Bearer {{api_token}}
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+X-Workbook-Name: sales_order_entry.xlsx
+
+< ./sales_order_entry.xlsx
+
+### Validate and preview filters without submitting a job.
+POST {{base_url}}/workbooks/{{workbook_id}}/preview
+Authorization: Bearer {{api_token}}
+Content-Type: application/json
+
+{"selection":"1,2-3","date":"2026-12-15","date_column":"RequestedDate"}
+
+### Submit simulation only. Reuse the SAME key and inputs after uncertain HTTP acknowledgement.
+# Same key + same inputs returns the same job; different inputs return HTTP 409.
+POST {{base_url}}/jobs
+Authorization: Bearer {{api_token}}
+Idempotency-Key: replace_with_unique_request_key
+Content-Type: application/json
+
+{"workbook_id":"{{workbook_id}}","selection":"1,3"}
+
+### Most recent 100 persisted jobs, including completed/cancelled/interrupted jobs.
+GET {{base_url}}/jobs
+Authorization: Bearer {{api_token}}
+
+### Progress: completed_steps / total_steps. Completion means simulation only.
+GET {{base_url}}/jobs/{{job_id}}
+Authorization: Bearer {{api_token}}
+
+### Poll events; use next_cursor in the next after query. Maximum 200 events per response.
+GET {{base_url}}/jobs/{{job_id}}/events?after=0
+Authorization: Bearer {{api_token}}
+
+### JSON result; HTTP 409 until completed. business_transactions is always zero.
+GET {{base_url}}/jobs/{{job_id}}/result
+Authorization: Bearer {{api_token}}
+
+### Cancel a queued/running simulation. Terminal jobs remain unchanged.
+POST {{base_url}}/jobs/{{job_id}}/cancel
+Authorization: Bearer {{api_token}}
+Content-Type: application/json
+
+{}
+
+# Bind address is fixed to 127.0.0.1. Optional settings:
+# OTC48_API_PORT (default 4310), OTC48_API_DATA_DIRECTORY (default api_data), OTC48_API_TOKEN.
+# Token is generated once locally if not configured; its value is never printed.
+# Open http://127.0.0.1:4310/ for sample download, native file selection and filter preview.
+# Ctrl+C shuts down the service. Queued simulations resume on restart; running ones become interrupted.
+# One service process owns a data directory. A stale lock is reclaimed only when its PID no longer exists.
+# Persistent upload/job retention, multi-user identity, TLS, hostile-file isolation and Docker execution
+# are later deployment work. Do not expose this local prototype publicly.
+# Windows desktop demo:
+# npm run desktop_build
+# npm run api_start (development server; keep running during the local demo)
+# Open release/desktop_demo/otc_automation_demo.exe.
+# Keep all files in desktop_demo together; release/otc_automation_demo.zip is portable.
+# npm run desktop_test checks the real EXE with an isolated simulated service.
+# The client contains no Node, Playwright, Docker, credentials or automation engine.
+# Requires Windows x64, .NET Framework 4.8 and Evergreen WebView2 Runtime.
+# This unsigned demo is not a production installer. Signing, runtime bootstrapping,
+# authenticated HTTPS server integration and client updates remain release work.
+

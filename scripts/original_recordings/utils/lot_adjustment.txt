@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('test', async ({ page }) => {
   await page.goto('http://erpwebdeva22.oildri.com:83/jde/E1Menu.maf?RENDER_MAFLET=E1Menu&jdeowpBackButtonProtect=PROTECTED');
-  await page1.goto('http://erpwebdeva22.oildri.com:83/jde/DataBrowser.mafService?e1UserActInfo=true&e1.mode=view&e1.namespace=&RENDER_MAFLET=E1Menu&e1.state=maximized&e1.service=DataBrowser');
+  await page1.goto('http://erpwebdeva22.oildri.com:83/jde/dataBrowser.mafService?e1UserActInfo=true&e1.mode=view&e1.namespace=&RENDER_MAFLET=E1Menu&e1.state=maximized&e1.service=dataBrowser');
   await page.locator('#drop_mainmenu').click();
   await page.getByRole('textbox', { name: 'Fast Path' }).fill('P4114');
   await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');

@@ -10,7 +10,7 @@ test('test', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Fast Path' }).click();
   await page.getByRole('textbox', { name: 'Fast Path' }).fill('P43070 ODC0001');
   await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
-  await page.getByRole('cell', { name: 'Loading...' }).getByRole('img').click();
+  await page.getByRole('cell', { name: 'loading...' }).getByRole('img').click();
   await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').click();
   await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').fill('482379');
   await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').press('Enter');
@@ -44,7 +44,7 @@ test('test', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Fast Path' }).click();
   await page.getByRole('textbox', { name: 'Fast Path' }).fill('P43070 ODC0001');
   await page.getByRole('textbox', { name: 'Fast Path' }).press('Enter');
-  await page.getByRole('cell', { name: 'Loading...' }).getByRole('img').click();
+  await page.getByRole('cell', { name: 'loading...' }).getByRole('img').click();
   await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').click();
   await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').fill('482379');
   await page.locator('iframe[name="e1menuAppIframe"]').contentFrame().locator('input[name="qbe0_1.3"]').press('Enter');
