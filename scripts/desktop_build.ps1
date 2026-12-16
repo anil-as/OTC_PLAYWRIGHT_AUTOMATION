@@ -36,5 +36,8 @@ $archive_path = Join-Path $project_root 'release/otc_automation.zip'
 if (!$skip_archive) { Compress-Archive -CompressionLevel Fastest -Path (Join-Path $output_directory '*') -DestinationPath $archive_path -Force }
 $total_bytes = (Get-ChildItem -LiteralPath $output_directory -File -Recurse | Measure-Object Length -Sum).Sum
 Write-Output "Desktop folder: $output_directory"
-Write-Output ('Uncompressed: {0:N2} MB; ZIP: {1:N2} MB' -f ($total_bytes / 1MB), ((Get-Item -LiteralPath $archive_path).Length / 1MB))
+Write-Output ('Uncompressed: {0:N2} MB' -f ($total_bytes / 1MB))
+if (!$skip_archive) {
+    Write-Output ('ZIP: {0:N2} MB' -f ((Get-Item -LiteralPath $archive_path).Length / 1MB))
+}
 Write-Output 'Unsigned x64 local application. Requires Windows .NET Framework 4.8 and Microsoft Evergreen WebView2 Runtime. Keep the EXE and supporting files together.'
