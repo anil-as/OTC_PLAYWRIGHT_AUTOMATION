@@ -8,8 +8,8 @@ Choose Set up JDE credentials when installation finishes.
 1. Connect your Cisco VPN.
 2. Enter JDE credentials and choose Verify sign-in.
 3. Optionally select Remember credentials securely. Windows encrypts them for your current Windows account.
-4. Download the Excel template, replace DEMO values, select your file and preview the test selection.
-5. Continue to test run, review and confirm before choosing Run in JDE.
+4. Download the Excel template, replace DEMO values and select your file in Excel setup.
+5. Continue to Run preparation, preview the test selection, review and confirm before choosing Run in JDE.
 
 Use Change JDE credentials in the application whenever credentials change. Saved credentials are replaced only after a successful verification. Leaving Remember unchecked after verification removes the previous saved credentials.
 Sign-in verification is required again for a new application session, including when using saved credentials.
@@ -24,10 +24,13 @@ Local workbooks, run history and encrypted saved credentials are under:
 No workbooks or credentials are uploaded to AWS.
 
 This setup is unsigned and still needs controlled validation in the intended JDE environment.
-Automatic application updates through S3 are not included yet.
+AWS S3 hosts the signed application update feed and installers.
 
-Run activity appears below the Run controls. It stays on this computer; credentials are redacted.
+Run activity opens on a separate screen after Run in JDE. It stays on this computer; credentials are redacted.
 The app checks the signed AWS S3 update feed at startup and through Check updates.
 Download and update verifies the installer, closes the idle app and applies the update and reopens the app; local credentials and workbook settings remain in your Windows profile.
 Release publishing: after CI passes for committed code, build the installer from that commit and run powershell -File scripts/update_publish.ps1 -ci_run_id <run-id>. Increase the matching versions in desktop/desktop_updates.cs and scripts/setup_build.ps1 first.
 Back up .desktop_cache/update_signing/private_key.xml securely outside the repository. Never upload or share this private signing key. Installed apps trust its matching embedded public key.
+
+The Run preparation screen explains any blocked action next to Run in JDE. Use Verify JDE sign-in there or JDE sign-in in the sidebar to verify saved or new credentials. Viewing an old failure does not reset a newly verified sign-in.
+Developer testing before publication: close any installed OTC app, run npm run typecheck and npm run setup_build in the project, then open release/desktop_app/otc_automation.exe. This does not deploy to AWS. Use approved JDE test data; Run in JDE performs real business actions. To test installation, run release/otc_setup.exe. The developer app and installed app share the current Windows user data.

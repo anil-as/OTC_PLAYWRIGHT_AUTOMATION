@@ -2,7 +2,7 @@
 export const workbook_html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OTC Automation · OTC Automation</title><link rel="stylesheet" href="/ui/workbook.css"><script defer src="/ui/workbook.js"></script></head>
-<body><header><span class="brand">OTC<span>Automation</span></span><span class="navigation"><button id="check_update" class="secondary" type="button" hidden>Check updates</button><button id="nav_run" class="secondary" type="button" hidden>Run</button><button id="nav_excel" class="secondary" type="button" aria-label="Excel setup" title="Excel setup" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></svg></button><details id="profile_menu" hidden><summary aria-label="Profile" title="Profile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></summary><button id="change_credentials" class="secondary" type="button" hidden>Change JDE credentials</button></details> <span class="badge">Simulation workspace</span></span></header>
+<body><aside class="sidebar"><a class="brand" href="#" aria-label="OTC Automation home"><span class="logo_48" aria-hidden="true"><svg viewBox="0 0 64 64" width="40" height="40" aria-hidden="true"><rect width="64" height="64" rx="9" fill="#274b80"/><rect x="10" y="18" width="4" height="4" fill="white"/><rect x="22" y="18" width="4" height="4" fill="white"/><rect x="10" y="22" width="4" height="4" fill="white"/><rect x="22" y="22" width="4" height="4" fill="white"/><rect x="10" y="26" width="4" height="4" fill="white"/><rect x="22" y="26" width="4" height="4" fill="white"/><rect x="10" y="30" width="4" height="4" fill="white"/><rect x="14" y="30" width="4" height="4" fill="white"/><rect x="18" y="30" width="4" height="4" fill="white"/><rect x="22" y="30" width="4" height="4" fill="white"/><rect x="26" y="30" width="4" height="4" fill="white"/><rect x="22" y="34" width="4" height="4" fill="white"/><rect x="22" y="38" width="4" height="4" fill="white"/><rect x="22" y="42" width="4" height="4" fill="white"/><rect x="34" y="18" width="4" height="4" fill="white"/><rect x="38" y="18" width="4" height="4" fill="white"/><rect x="42" y="18" width="4" height="4" fill="white"/><rect x="46" y="18" width="4" height="4" fill="white"/><rect x="50" y="18" width="4" height="4" fill="white"/><rect x="34" y="22" width="4" height="4" fill="white"/><rect x="50" y="22" width="4" height="4" fill="white"/><rect x="34" y="26" width="4" height="4" fill="white"/><rect x="50" y="26" width="4" height="4" fill="white"/><rect x="34" y="30" width="4" height="4" fill="white"/><rect x="38" y="30" width="4" height="4" fill="white"/><rect x="42" y="30" width="4" height="4" fill="white"/><rect x="46" y="30" width="4" height="4" fill="white"/><rect x="50" y="30" width="4" height="4" fill="white"/><rect x="34" y="34" width="4" height="4" fill="white"/><rect x="50" y="34" width="4" height="4" fill="white"/><rect x="34" y="38" width="4" height="4" fill="white"/><rect x="50" y="38" width="4" height="4" fill="white"/><rect x="34" y="42" width="4" height="4" fill="white"/><rect x="38" y="42" width="4" height="4" fill="white"/><rect x="42" y="42" width="4" height="4" fill="white"/><rect x="46" y="42" width="4" height="4" fill="white"/><rect x="50" y="42" width="4" height="4" fill="white"/></svg></span><span class="brand_name">OTC<span>Automation</span></span></a><p class="nav_label">WORKSPACE</p><nav aria-label="Main navigation"><button id="nav_run" type="button" hidden><span class="nav_icon" aria-hidden="true">&#9655;</span>Run preparation</button><button id="nav_excel" type="button" aria-label="Excel setup" hidden><span class="nav_icon" aria-hidden="true">&#9638;</span>Excel setup</button><button id="nav_activity" type="button" hidden><span class="nav_icon" aria-hidden="true">&#9776;</span>Run activity</button><button id="nav_credentials" type="button" hidden><span class="nav_icon" aria-hidden="true">&#9675;</span>JDE sign-in</button></nav><div class="sidebar_bottom"><span class="local_dot"></span><div>Local workspace<small>VPN required for JDE</small></div></div></aside><header><div><span class="breadcrumb">Workspace / </span><strong id="screen_title">Getting started</strong></div><div class="navigation"><button id="check_update" class="secondary compact" type="button" hidden>Check updates</button><span class="badge">Simulation workspace</span><details id="profile_menu" hidden><summary aria-label="Profile" title="Profile"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></summary><div class="profile_actions"><button id="open_credentials" type="button">Verify JDE sign-in</button><button id="change_credentials" type="button" hidden>Change JDE credentials</button></div></details></div></header>
 <main><div id="update_notice" class="card" role="status" hidden><span id="update_message"></span> <button id="install_update" class="primary" type="button" hidden>Download and update</button></div><section id="sign_in" class="card" hidden><p class="eyebrow">STEP 1 - JDE SIGN-IN</p><h1>Connect to JD Edwards</h1><p>Connect your Cisco VPN first. Credentials are used on this computer. You can optionally save them encrypted for your Windows user.</p><form id="login_form"><label>JDE user ID<input id="jde_user" autocomplete="username" maxlength="128" required></label><label>Password<input id="jde_password" type="password" autocomplete="off" maxlength="512" required></label><label class="remember"><input id="remember_credentials" type="checkbox" disabled>Remember credentials securely on this Windows account</label><button id="use_saved" class="secondary" type="button" hidden>Verify saved credentials</button><button class="primary" id="sign_in_button" type="submit">Verify sign-in</button></form><p id="login_status" role="status"></p></section>
 <div id="workbook_setup"><div id="excel_setup"><div class="intro"><p class="eyebrow">WORKBOOK SETUP</p><h1>Start with your Excel workbook.</h1><p>Download the sample, replace the dummy values, then choose the file you want to use.</p></div>
 <div class="cards"><section class="card"><span class="step">01</span><h2>Get the correct format</h2><p>A fresh Excel workbook with the Header, Detail and Others sheets, required columns and dummy values.</p><button id="download_sample" class="secondary" type="button">Download sample Excel</button><p class="hint">Available anytime, even if you delete your previous copy.</p><p id="download_status" role="status"></p></section>
@@ -12,10 +12,11 @@ export const workbook_html = `<!doctype html>
 <form id="filter_form"><fieldset id="filters" disabled><div class="filter_fields"><div><label for="selection">Test numbers</label><input aria-describedby="selection_help" id="selection" name="selection" value="all" maxlength="2000" placeholder="all or 1,3-5" required><small id="selection_help">Use all, individual numbers or inclusive ranges.</small></div><label>Requested date <span class="optional">(optional)</span><input id="date_filter" name="date" type="date"></label><button type="submit" class="secondary">Preview selection</button></div></fieldset></form>
 <div id="error_message" role="alert" hidden></div><p id="preview_summary" role="status">No cases to preview yet.</p>
 <div id="preview_table" hidden><table><thead><tr><th scope="col">Test number</th><th scope="col">Detail lines</th></tr></thead><tbody id="preview_rows"></tbody></table></div>
-</section><button id="review_to_run" class="primary" type="button" hidden disabled>Continue to test run</button></div><section id="run_panel" class="card review" hidden><p class="eyebrow">LOCAL EXECUTION</p><h2>Run the selected tests</h2><p id="run_selection"></p><p id="workbook_path"></p><button id="view_excel" class="secondary" type="button">View / Edit Excel</button><p id="sign_in_notice" hidden>Use Profile to verify your JDE credentials before running.</p><div id="run_review"></div><p>This creates and updates JDE business records. Use approved test data. Keep VPN connected and this application open until the run finishes.</p><label><input type="checkbox" id="confirm_live">I reviewed the selected tests and approve submitting them to JDE.</label><button id="run_workflow" class="primary" type="button" disabled>Run in JDE</button><button id="back_to_excel" class="secondary" type="button">Back to Excel setup</button><button id="view_run" class="secondary" type="button" hidden>View last run</button></section><section id="execution_panel" class="card execution" hidden><p class="eyebrow">EXECUTION</p><h1>Run activity</h1><p id="execution_selection"></p><p id="run_status" role="status"></p><button id="return_to_run" class="secondary" type="button" disabled>Back to preparation</button><button id="check_run" class="secondary" type="button" hidden>Check submission status</button><button id="retry_request" class="secondary" type="button" hidden>Send the same request</button><section class="activity"><div class="review_header"><h2>Activity log</h2><label><input id="follow_log" type="checkbox" checked>Follow latest</label></div><pre id="activity_log" role="log" aria-label="Run activity" aria-live="off">Run activity will appear here.</pre></section><details id="run_details"><summary>Results and error details</summary><pre id="run_results"></pre></details></section></div><footer>Sample values are fictional. This workspace validates Excel input only; no JDE transactions are performed.</footer></main></body></html>`;
+</section><button id="review_to_run" class="primary" type="button" hidden disabled>Continue to test run</button></div><section id="run_panel" class="card review" hidden><div class="page_heading"><div><p class="eyebrow">OTC WORKFLOW / 48</p><h1>Run preparation</h1><p>Review your workbook and sign-in before starting a workflow.</p></div><span class="outline_badge">Local execution</span></div><div class="readiness_grid"><div class="readiness_card"><span class="card_label">JDE SIGN-IN</span><strong id="session_readiness">Verification required</strong><span id="sign_in_notice">Verify your credentials with VPN connected.</span></div><div class="readiness_card"><span class="card_label">EXCEL WORKBOOK</span><strong id="workbook_readiness">No workbook selected</strong><span>Use Excel setup to change your file.</span></div><div class="readiness_card"><span class="card_label">SELECTED TESTS</span><strong id="selection_count">Not previewed</strong><span>Preview again after editing Excel.</span></div></div><div class="workbook_location"><div><span class="card_label">CURRENT WORKBOOK</span><p id="workbook_path"></p></div><button id="view_excel" class="secondary" type="button">View / Edit Excel</button></div><p id="run_selection" hidden></p><div id="run_review"></div><div class="submission_guard"><p>This workflow creates and updates JDE records. Use approved data and keep VPN connected.</p><label class="approval"><input type="checkbox" id="confirm_live">I reviewed the selected tests and approve submitting them to JDE.</label></div><div class="run_actions"><div class="run_reason"><strong id="run_readiness_title">Before you run</strong><p id="run_block_reason" role="status"></p></div><button id="verify_credentials" class="secondary" type="button">Verify JDE sign-in</button><button id="run_workflow" class="primary" type="button" disabled aria-describedby="run_block_reason">Run in JDE</button></div><div class="minor_actions"><button id="back_to_excel" class="secondary" type="button">Back to Excel setup</button><button id="view_run" class="secondary" type="button" hidden>View last run</button></div></section><section id="execution_panel" class="card execution" hidden><p class="eyebrow">EXECUTION</p><h1>Run activity</h1><p id="execution_selection"></p><p id="run_status" role="status"></p><button id="return_to_run" class="secondary" type="button" disabled>Back to preparation</button><button id="check_run" class="secondary" type="button" hidden>Check submission status</button><button id="retry_request" class="secondary" type="button" hidden>Send the same request</button><section class="activity"><div class="review_header"><h2>Activity log</h2><label><input id="follow_log" type="checkbox" checked>Follow latest</label></div><pre id="activity_log" role="log" aria-label="Run activity" aria-live="off">Run activity will appear here.</pre></section><details id="run_details"><summary>Results and error details</summary><pre id="run_results"></pre></details></section></div><footer>Sample values are fictional. This workspace validates Excel input only; no JDE transactions are performed.</footer></main></body></html>`;
 
 export const workbook_css = `
-#execution_panel{margin-top:0}#execution_panel h1{font-size:28px}#execution_panel .activity label{flex-direction:row;align-items:center}#execution_panel #activity_log{height:calc(100vh - 370px);min-height:280px;max-height:none}#run_details{margin-top:20px}#run_details summary{cursor:pointer;font-weight:600}#run_results{max-height:300px;overflow:auto}#activity_log{background:#101e29;color:#d5e5eb;padding:18px;border-radius:8px;max-height:320px;min-height:160px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 Consolas,monospace}.activity{margin-top:24px}#run_panel .activity label{margin:0}.navigation{display:flex;align-items:center;gap:10px}#profile_menu{position:relative}#profile_menu summary{cursor:pointer;font-size:24px;padding:8px;list-style:none}#profile_menu button{position:absolute;right:0;top:48px;white-space:nowrap;box-shadow:0 4px 20px #0002}#workbook_path{overflow-wrap:anywhere;margin-top:14px}#run_review{margin:24px 0}#run_panel #run_review label{flex-direction:column;align-items:stretch}#run_panel .review{margin:0;padding:0;border:0}:root{color-scheme:light;font-family:Segoe UI,Arial,sans-serif;color:#172b35;background:#f5f7f8;font-size:15px}*{box-sizing:border-box}body{margin:0}header{position:sticky;top:0;z-index:10;height:76px;background:#fff;border-bottom:1px solid #dfe5e8;display:flex;align-items:center;justify-content:space-between;padding:0 max(28px,calc((100vw - 1040px)/2))}.brand{font-size:19px;font-weight:700;letter-spacing:-.5px;color:#173b3d;text-decoration:none}.brand span{font-weight:400;margin-left:8px;color:#5b6c75}.badge{display:inline-block;font-size:12px;background:#edf3f3;color:#3c6061;padding:7px 11px;border-radius:6px;font-weight:600}main{max-width:1096px;margin:auto;padding:46px 28px 32px}.intro{margin-bottom:30px}.eyebrow{font-size:11px;font-weight:700;letter-spacing:1.5px;color:#587074;margin:0 0 10px}h1{font-size:34px;line-height:1.2;font-weight:650;letter-spacing:-1px;margin:0 0 14px}h2{font-size:19px;line-height:1.4;margin:14px 0 10px;font-weight:650}p{color:#5a6c75;line-height:1.65;margin:0 0 18px}.cards{display:grid;grid-template-columns:1fr 1fr;gap:20px}.card{background:#fff;border:1px solid #dce4e7;border-radius:12px;padding:26px}.step{font-size:12px;display:inline-flex;align-items:center;justify-content:center;width:31px;height:31px;border:1px solid #cedcde;border-radius:8px;color:#356367;font-weight:700}button{font:inherit;font-weight:600;border:1px solid transparent;padding:11px 18px;border-radius:7px;cursor:pointer;min-height:44px}.primary{background:#176961;color:#fff}.primary:hover{background:#10584f}.secondary{background:#fff;border-color:#b9cbd0;color:#234e51}.secondary:hover{background:#f2f7f7}#login_form{display:grid;gap:18px;max-width:480px}#login_form .remember{flex-direction:row;align-items:center;font-weight:400}#remember_credentials{min-height:20px;width:20px;height:20px}#login_status{margin-top:18px}#run_panel label{display:flex;flex-direction:row;align-items:center;margin-bottom:20px}#confirm_live{min-height:20px;width:20px;height:20px}#run_results{white-space:pre-wrap;overflow-wrap:anywhere}#review_to_run{margin-top:20px}button:disabled{opacity:.55;cursor:wait}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #68aaa7;outline-offset:3px}.hint,small{font-size:12px;color:#74838a}.hint{margin:13px 0 0}.review{margin-top:24px}.review_header{display:flex;align-items:center;justify-content:space-between;gap:18px}.review h2{margin:0 0 12px}#selected_file{overflow-wrap:anywhere}fieldset{border:0;padding:0;margin:0}.filter_fields{display:grid;grid-template-columns:1.3fr 1fr auto;gap:18px;align-items:start;border-top:1px solid #e5eaec;padding-top:22px}label{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:600}.filter_fields>div{display:flex;flex-direction:column;gap:8px}.filter_fields small{font-weight:400;line-height:1.5}.optional{font-weight:400;color:#74838a;display:contents}input{min-width:0;border:1px solid #cbd7dc;border-radius:6px;padding:10px 12px;min-height:42px;font:inherit;color:#172b35;background:#fff}.filter_fields button{margin-top:25px}#preview_summary{margin-top:20px;margin-bottom:10px;font-size:13px}table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}th{color:#62777b;background:#f5f8f9;font-weight:600}th,td{padding:12px 16px;border-bottom:1px solid #e6ecef}#error_message{background:#fff2f0;border:1px solid #edc5bd;border-radius:6px;color:#993c2b;padding:12px;margin-top:18px;overflow-wrap:anywhere}#download_status,#file_status{margin:12px 0 0;font-size:13px;overflow-wrap:anywhere}footer{font-size:12px;color:#78878d;text-align:center;padding:26px 0 0;line-height:1.6}[hidden]{display:none!important}@media(max-width:700px){header{padding:0 20px;height:68px}.brand{font-size:16px}header .badge{font-size:10px}main{padding:30px 18px}h1{font-size:27px}.cards{grid-template-columns:1fr}.card{padding:22px}.filter_fields{grid-template-columns:1fr}.filter_fields button{margin:0}.review_header{align-items:start;flex-direction:column}.review_header .badge{margin-bottom:14px}}
+
+:root{color-scheme:light;font-family:"Segoe UI",Arial,sans-serif;color:#263345;background:#f3f5f8;font-size:14px}*{box-sizing:border-box}body{margin:0}button,input{font:inherit}[hidden]{display:none!important}.sidebar{position:fixed;inset:0 auto 0 0;width:210px;background:#fafbfc;border-right:1px solid #e2e6ed;padding:28px 18px;display:flex;flex-direction:column;z-index:30}.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:#243247;padding:0 8px 33px}.logo_48{display:grid;place-items:center;width:40px;height:40px;background:#274b80;border-radius:9px;color:white;font:bold 23px/1 Consolas,monospace;letter-spacing:-3px;padding-right:3px;box-shadow:0 3px 7px #274b801a}.brand_name{font-weight:700;font-size:16px}.brand_name>span{display:block;font-size:12px;font-weight:400;color:#7a8594;margin-top:2px}.nav_label{font-size:10px;letter-spacing:1.6px;color:#8a94a3;margin:6px 12px 15px;font-weight:600}nav{display:grid;gap:7px}nav button{border:0;background:transparent;text-align:left;color:#677284;font-weight:500;display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px}nav button:hover{background:#edf0f5}nav button[aria-current=page]{background:#e7edf6;color:#274b80;font-weight:650}.nav_icon{font-size:20px;width:22px;text-align:center;line-height:1}.sidebar_bottom{margin-top:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:#546476;padding:20px 8px 0}.sidebar_bottom small{display:block;color:#8a94a3;font-size:10px;margin-top:4px}.local_dot{width:8px;height:8px;border-radius:50%;background:#7b8eab}header{margin-left:210px;height:76px;padding:0 30px;display:flex;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid #e2e6ed;position:sticky;top:0;z-index:20}.breadcrumb{color:#8b94a2;font-size:12px}header strong{font-weight:600;font-size:12px}.navigation{display:flex;align-items:center;gap:14px}.badge,.outline_badge{display:inline-block;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:500;background:#edf2f6;color:#61758b}.outline_badge{background:#fff;border:1px solid #e1e7ef;white-space:nowrap}.compact{font-size:12px;min-height:34px!important;padding:7px 10px!important}#profile_menu{position:relative}#profile_menu summary{cursor:pointer;list-style:none;border:1px solid #e1e7ef;border-radius:50%;display:grid;place-items:center;width:35px;height:35px;background:#f8fafc;color:#64758a}.profile_actions{position:absolute;right:0;top:46px;width:215px;padding:6px;border:1px solid #e1e7ef;border-radius:9px;background:#fff;box-shadow:0 8px 24px #24324714}.profile_actions button{width:100%;text-align:left;border:0;background:transparent;font-size:12px;padding:10px}.profile_actions button:hover{background:#f1f4f8}main{margin-left:210px;padding:30px;max-width:1450px}.card{background:#fff;border:1px solid #e1e6ee;border-radius:12px;padding:26px;box-shadow:0 2px 4px #24324703}.intro,.page_heading{margin-bottom:25px}.page_heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.eyebrow{font-size:10px;letter-spacing:1.6px;color:#8290a3;font-weight:600;margin:0 0 9px}h1{font-size:27px;letter-spacing:-.7px;font-weight:650;line-height:1.25;margin:0 0 10px}h2{font-size:17px;font-weight:600;margin:12px 0}p{color:#798597;line-height:1.65;margin:0 0 16px}.page_heading p{font-size:12px;margin:0}.readiness_grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:24px}.readiness_card{padding:17px;background:#f6f8fb;border:1px solid #e8edf3;border-radius:9px;display:flex;flex-direction:column;gap:8px;min-width:0}.card_label{font-size:10px;font-weight:650;letter-spacing:1.1px;color:#8995a6}.readiness_card strong{font-size:14px;font-weight:600;overflow-wrap:anywhere}.readiness_card>span:last-child{font-size:11px;color:#8490a1;line-height:1.5}.workbook_location{display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid #e8edf3;padding-bottom:20px}.workbook_location>div{min-width:0}#workbook_path{font:11px/1.7 Consolas,monospace;overflow-wrap:anywhere;margin:8px 0 0;color:#66758a}.workbook_location button{flex-shrink:0;font-size:12px}.cards{display:grid;grid-template-columns:1fr 1fr;gap:18px}.step{width:30px;height:30px;display:grid;place-items:center;border:1px solid #dce4ee;border-radius:7px;color:#60738d;font-size:11px;margin-bottom:16px}.cards p{font-size:12px}.hint,small{font-size:11px;color:#8d97a6}.hint{margin-top:13px}.review{margin-top:22px}.review_header{display:flex;justify-content:space-between;align-items:center;gap:12px}#run_panel{margin-top:0}#run_review{margin-top:24px}#run_review .review{border:0;padding:0;box-shadow:none;margin:0}#selected_file{font-size:12px;overflow-wrap:anywhere;margin-bottom:18px}fieldset{border:0;padding:0;margin:0}.filter_fields{display:grid;grid-template-columns:1.2fr 1fr auto;gap:14px;align-items:start}.filter_fields>div{display:flex;flex-direction:column;gap:7px}label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:600;color:#637086}.optional{font-weight:400;color:#8d97a6}.filter_fields label:has(.optional){gap:0}.filter_fields .optional{display:inline;margin-bottom:7px}.filter_fields button{margin-top:21px;white-space:nowrap;font-size:12px}.filter_fields small{font-weight:400;line-height:1.5;font-size:10px}input{border:1px solid #dbe2ec;border-radius:7px;padding:10px;min-width:0;background:#fff;color:#33445d;min-height:39px}input:disabled{background:#f7f9fc}button{cursor:pointer;border:1px solid transparent;border-radius:7px;min-height:39px;padding:10px 15px;font-weight:600;font-size:12px;color:#4c5f79;background:#fff}.primary{background:#365d90;color:#fff;border-color:#365d90}.primary:hover{background:#2c4f7e}.secondary{border-color:#dce3ed;background:#fff;color:#62728a}.secondary:hover{background:#f5f7fb}button:disabled{cursor:not-allowed;opacity:1;background:#edf0f4;border-color:#e2e6ec;color:#9aa5b4}button[aria-busy=true]{cursor:progress}button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #b1c7e3;outline-offset:3px}#preview_summary{font-size:11px;margin:18px 0 12px}#preview_table{max-height:260px;overflow:auto;border:1px solid #edf0f5;border-radius:8px}table{border-collapse:collapse;width:100%;text-align:left;font-size:12px}th,td{padding:11px 14px;border-bottom:1px solid #edf0f5}th{background:#f6f8fb;color:#8290a2;font-weight:500;position:sticky;top:0}td{color:#5c6d84}.submission_guard{margin-top:22px;padding:16px 0 0;border-top:1px solid #edf0f5}.submission_guard p{font-size:11px;margin-bottom:12px}.approval{flex-direction:row;align-items:center;font-weight:400;font-size:11px;gap:9px}.approval input,#remember_credentials,#follow_log{width:16px;height:16px;min-height:16px;padding:0;accent-color:#365d90;flex-shrink:0}.run_actions{display:flex;align-items:center;gap:10px;margin-top:20px;padding:15px;border:1px solid #e1e7f0;background:#f8fafc;border-radius:9px;box-shadow:0 4px 14px #23334a08}.run_reason{flex:1;min-width:0}.run_reason strong{font-size:11px;font-weight:600}.run_reason p{font-size:10px;margin:4px 0 0;line-height:1.5;color:#7c8798}.minor_actions{display:flex;gap:9px;margin-top:16px}.minor_actions button{font-size:11px;min-height:32px;padding:7px 11px}#login_form{display:grid;gap:16px;max-width:440px}#sign_in{max-width:740px}#login_form label.remember{flex-direction:row;align-items:center;font-weight:400}#login_status{font-size:12px;margin-top:18px}#review_to_run{margin-top:22px}#error_message{margin-top:15px;background:#faf6f3;color:#8d6753;border:1px solid #ecdfd6;padding:12px;border-radius:7px;font-size:12px}#file_status,#download_status{font-size:11px;overflow-wrap:anywhere;margin:13px 0 0}#update_notice{margin-bottom:22px;font-size:12px;padding:16px 20px}#execution_panel{margin:0}#execution_selection,#run_status{font-size:12px}.activity{margin-top:24px}.activity label{flex-direction:row;align-items:center;font-weight:400}.activity h2{font-size:14px}#activity_log{background:#1f2b3b;color:#d1dbe9;border-radius:8px;padding:18px;height:calc(100vh - 390px);min-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.8 Consolas,monospace}#run_details{margin-top:20px;font-size:12px}#run_details summary{cursor:pointer;color:#75839a}#run_results{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;font-size:11px}footer{font-size:10px;color:#96a0ae;text-align:center;line-height:1.7;padding-top:22px}@media(max-width:1000px){.sidebar{width:175px;padding:24px 12px}header,main{margin-left:175px}header{padding:0 20px}main{padding:22px}header .badge{display:none}.card{padding:21px}.filter_fields{grid-template-columns:1fr 1fr}.filter_fields button{margin-top:0;grid-column:span 2}.run_actions{flex-wrap:wrap}.run_reason{flex-basis:100%}.readiness_card{padding:12px}.readiness_card strong{font-size:12px}}@media(max-width:700px){.sidebar{width:65px;padding:22px 8px}.brand{padding:0 3px 28px}.brand_name,.nav_label,.sidebar_bottom{display:none}nav button{font-size:0;justify-content:center;padding:11px 4px}.nav_icon{font-size:20px}header,main{margin-left:65px}header{padding:0 14px}.breadcrumb{display:none}main{padding:16px}.card{padding:18px}.cards,.readiness_grid{grid-template-columns:1fr}.page_heading{flex-direction:column}h1{font-size:24px}.workbook_location{align-items:flex-start;flex-direction:column}.navigation{gap:8px}}
 `;
 
 export const workbook_js = String.raw`
@@ -28,6 +29,9 @@ let local_mode = false;
 let signed_in = false;
 let running = false;
 let preview_valid = false;
+let preview_count = 0;
+let busy_reason = '';
+let session_revision = 0;
 let active_job = null;
 let log_job = null;
 let log_cursor = 0;
@@ -58,6 +62,11 @@ function screen(name) {
   by_id('run_panel').hidden = name !== 'run';
   by_id('execution_panel').hidden = name !== 'execution';
   by_id('profile_menu').open = false;
+  const titles = {profile:'JDE sign-in',excel:'Excel setup',run:'Run preparation',execution:'Run activity'};
+  by_id('screen_title').textContent = titles[name] || 'Workspace';
+  for (const [id, target] of Object.entries({nav_run:'run',nav_excel:'excel',nav_credentials:'profile',nav_activity:'execution'})) {
+    if(target === name) by_id(id).setAttribute('aria-current','page'); else by_id(id).removeAttribute('aria-current');
+  }
   by_id('sign_in_notice').hidden = signed_in;
   window.scrollTo(0, 0);
 }
@@ -65,13 +74,14 @@ async function save_workspace() {
   const data = await (await request('/local/workspace', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({workbook_id:selected_workbook.id,selection:by_id('selection').value,date:by_id('date_filter').value,date_column:'RequestedDate'}) })).json();
   source_path = data.file_path; configured = true;
   by_id('workbook_path').textContent = source_path;
+  by_id('workbook_path').title = source_path;
 }
 async function check_updates() {
   if(!window.otc_desktop || busy || running || pending_request) return;
   by_id('update_notice').hidden = false;
   by_id('update_message').textContent = 'Checking AWS for updates...';
   by_id('install_update').hidden = true;
-  set_busy(true);
+  set_busy(true, 'Checking for updates. Please wait.');
   try {
     const result = await native_request('check_update');
     by_id('update_message').textContent = result.available ? 'Update ' + result.version + ' is available. ' + (result.notes || '') : 'You have the latest version (' + result.current + ').';
@@ -101,7 +111,24 @@ by_id('view_excel').addEventListener('click', async () => {
   catch(error) { by_id('run_status').textContent = error.message; }
 });
 by_id('nav_excel').addEventListener('click', () => { if(!busy && !running && !pending_request) screen('excel'); });
-by_id('nav_run').addEventListener('click', () => { if(!busy && !running && !pending_request && configured) screen('run'); });
+by_id('nav_run').addEventListener('click', () => {
+  if(busy || running || pending_request) return;
+  screen(configured ? 'run' : 'excel');
+});
+async function open_profile() {
+  if(busy || running || pending_request) return;
+  screen('profile');
+  by_id('login_status').textContent = signed_in ? 'Your sign-in is verified for this app session. You can verify different credentials below.' : 'Connect VPN and verify your saved credentials, or enter your JDE sign-in.';
+  try { await refresh_saved(); } catch { by_id('login_status').textContent = 'Could not read saved credentials. Enter and verify your sign-in.'; }
+}
+for(const id of ['verify_credentials','open_credentials','nav_credentials']) by_id(id).addEventListener('click', open_profile);
+by_id('nav_activity').addEventListener('click', () => {
+  if(busy || running || pending_request) return;
+  if(active_job) render_job(active_job); else { screen('execution'); by_id('run_status').textContent = 'No workflow has been run in this workspace yet.'; }
+});
+document.querySelector('.brand').addEventListener('click', event => {
+  event.preventDefault(); if(!busy && !running && !pending_request) screen(configured ? 'run' : 'excel');
+});
 let pending_request = JSON.parse(sessionStorage.getItem('pending_live_run') || 'null');
 function set_pending(value) {
   pending_request = value;
@@ -111,11 +138,26 @@ function set_pending(value) {
 function update_run() {
   by_id('review_to_run').disabled = busy || running || !selected_workbook;
   by_id('change_credentials').disabled = busy || running || !!pending_request;
-  for(const id of ['nav_excel','nav_run','view_excel','check_update','install_update']) by_id(id).disabled = busy || running || !!pending_request;
+  for(const id of ['nav_excel','nav_run','nav_activity','nav_credentials','view_excel','check_update','install_update','verify_credentials','open_credentials']) by_id(id).disabled = busy || running || !!pending_request;
   by_id('back_to_excel').disabled = running || !!pending_request;
   by_id('return_to_run').disabled = busy || running || !!pending_request;
   by_id('view_run').disabled = busy || running || !!pending_request;
-  by_id('run_workflow').disabled = !signed_in || busy || running || !preview_valid || !by_id('confirm_live').checked || !!pending_request;
+  const reason = pending_request ? 'Submission status is unknown. Open Run activity and check its status before continuing.' :
+    running ? 'A workflow is running. Wait for it to finish.' : busy ? (busy_reason || 'An operation is in progress. Please wait.') :
+    !signed_in ? 'Verify your JDE sign-in with VPN connected before running.' :
+    !selected_workbook ? 'Choose an Excel workbook in Excel setup.' :
+    !preview_valid ? 'Preview the selected tests again to validate the current Excel file.' :
+    !by_id('confirm_live').checked ? 'Review the preview and check the approval box before running.' : '';
+  by_id('run_workflow').disabled = !!reason;
+  by_id('run_workflow').title = reason || 'Start the approved workflow in JDE';
+  by_id('run_workflow').setAttribute('aria-busy', String(busy || running));
+  by_id('run_block_reason').textContent = reason || 'Sign-in verified, workbook previewed and approval received.';
+  by_id('run_readiness_title').textContent = reason ? 'Before you run' : 'Ready to run';
+  by_id('verify_credentials').hidden = signed_in || running || !!pending_request;
+  by_id('session_readiness').textContent = signed_in ? 'Sign-in verified' : 'Verification required';
+  by_id('sign_in_notice').hidden = signed_in;
+  by_id('workbook_readiness').textContent = selected_workbook ? selected_workbook.file_name : 'No workbook selected';
+  by_id('selection_count').textContent = preview_valid ? preview_count + ' cases ready' : 'Preview required';
 }
 function invalidate_run() { preview_valid = false; by_id('confirm_live').checked = false; update_run(); }
 
@@ -124,13 +166,14 @@ function show_error(message) {
   by_id('error_message').textContent = message;
   by_id('error_message').hidden = !message;
 }
-function set_busy(value) {
-  busy = value;
+function set_busy(value, reason = '') {
+  busy = value; busy_reason = value ? reason : '';
   by_id('choose_workbook').disabled = value || running;
   by_id('filters').disabled = value || running || !selected_workbook;
   update_run();
 }
 function clear_preview() {
+  preview_count = 0;
   invalidate_run();
   by_id('preview_rows').replaceChildren();
   by_id('preview_table').hidden = true;
@@ -171,6 +214,7 @@ async function preview() {
     by_id('preview_rows').appendChild(row);
   }
   const count = data.cases.length;
+  preview_count = count;
   by_id('preview_summary').textContent = count + ' matching case' + (count === 1 ? '' : 's') + ' ready to use.';
   by_id('preview_table').hidden = false;
   by_id('ready_status').textContent = 'Workbook ready';
@@ -283,7 +327,8 @@ by_id('back_to_excel').addEventListener('click', () => {
 by_id('login_form').addEventListener('submit', async event => {
   event.preventDefault();
   if (busy || running) return;
-  set_busy(true);
+  session_revision++;
+  set_busy(true, 'Verifying JDE sign-in. Keep VPN connected.');
   by_id('sign_in_button').disabled = true;
   by_id('login_status').textContent = 'Opening a local browser to verify JDE sign-in...';
   const credentials = { user_id: by_id('jde_user').value, password: by_id('jde_password').value, remember: by_id('remember_credentials').checked };
@@ -294,7 +339,7 @@ by_id('login_form').addEventListener('submit', async event => {
     by_id('sign_in').hidden = true;
     by_id('workbook_setup').hidden = false;
     screen(configured ? 'run' : 'excel');
-  } catch (error) { by_id('login_status').textContent = error.message; }
+  } catch (error) { signed_in = false; by_id('login_status').textContent = error.message; }
   finally { credentials.password = ''; by_id('sign_in_button').disabled = false; set_busy(false); }
 });
 async function refresh_saved() {
@@ -310,7 +355,7 @@ by_id('change_credentials').addEventListener('click', async () => {
   set_busy(true);
   try {
     await request('/local/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    signed_in = false; screen('profile');
+    session_revision++; signed_in = false; screen('profile');
     by_id('jde_password').value = ''; by_id('login_status').textContent = 'Enter and verify your new credentials. Saved credentials are replaced only after verification succeeds.';
     await refresh_saved();
   } catch (error) { show_error(error.message); }
@@ -318,13 +363,14 @@ by_id('change_credentials').addEventListener('click', async () => {
 });
 by_id('use_saved').addEventListener('click', async () => {
   if (busy || running) return;
-  set_busy(true); by_id('use_saved').disabled = true; by_id('sign_in_button').disabled = true;
+  session_revision++;
+  set_busy(true, 'Verifying saved JDE sign-in. Keep VPN connected.'); by_id('use_saved').disabled = true; by_id('sign_in_button').disabled = true;
   by_id('login_status').textContent = 'Verifying saved credentials with JDE. Keep VPN connected...';
   try {
     await request('/local/login_saved', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     signed_in = true; by_id('sign_in').hidden = true; by_id('workbook_setup').hidden = false;
     screen(configured ? 'run' : 'excel');
-  } catch (error) { by_id('login_status').textContent = error.message; }
+  } catch (error) { signed_in = false; by_id('login_status').textContent = error.message; }
   finally { by_id('use_saved').disabled = false; by_id('sign_in_button').disabled = false; set_busy(false); }
 });
 by_id('return_to_run').addEventListener('click', () => {
@@ -335,7 +381,7 @@ by_id('return_to_run').addEventListener('click', () => {
 });
 by_id('view_run').addEventListener('click', () => {
   if(busy || running || pending_request || !active_job) return;
-  screen('execution');
+  render_job(active_job);
 });
 function render_job(job) {
   active_job = job;
@@ -350,14 +396,22 @@ function render_job(job) {
   if(by_id('execution_panel').hidden) screen('execution');
   if (!running) { by_id('confirm_live').checked = false; }
   if (job.status === 'failed' || job.status === 'interrupted') {
-    signed_in = false; by_id('sign_in_notice').hidden = false;
+    // Historical results do not change the service's current verified sign-in.
     by_id('login_status').textContent = 'Review the previous run in JDE before signing in for another run.';
   }
   set_busy(false);
 }
 async function poll_job() {
   if (!active_job || !running) return;
-  try { render_job((await (await request('/jobs/' + active_job.id)).json()).job); }
+  try {
+    const job = (await (await request('/jobs/' + active_job.id)).json()).job;
+    if(!['running','queued'].includes(job.status)) {
+      const revision = session_revision;
+      const session = await (await request('/local/session')).json();
+      if(revision === session_revision) signed_in = session.authenticated;
+    }
+    render_job(job);
+  }
   catch { by_id('run_status').textContent = 'Status is unavailable. Do not start another run; keep the application open.'; }
   if (running) setTimeout(poll_job, 1500);
 }
@@ -375,7 +429,7 @@ async function submit_pending() {
   by_id('execution_selection').textContent = 'Test numbers: ' + pending_request.input.selection;
   by_id('run_status').textContent = 'Submitting the approved run...';
   by_id('run_results').textContent = '';
-  if(!active_job || active_job.status !== 'running') by_id('activity_log').textContent = 'Waiting for the workflow to start...';
+  if(!active_job || active_job.status !== 'running') { log_job = null; by_id('activity_log').textContent = 'Waiting for the workflow to start...'; }
   try {
     const result = await (await request('/local/runs', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': pending_request.key }, body: JSON.stringify(pending_request.input) })).json();
     set_pending(null); by_id('check_run').hidden = true; render_job(result.job); poll_job();
@@ -417,7 +471,7 @@ async function initialize_local() {
     by_id('change_credentials').hidden = false;
     by_id('check_update').hidden = !window.otc_desktop;
     if(window.otc_desktop) setTimeout(check_updates, 2000);
-    for(const id of ['profile_menu','nav_excel','nav_run']) by_id(id).hidden = false;
+    for(const id of ['profile_menu','nav_excel','nav_run','nav_activity','nav_credentials']) by_id(id).hidden = false;
     const review = document.querySelector('section.review');
     by_id('run_review').appendChild(review);
     const workspace = await (await request('/local/workspace')).json();

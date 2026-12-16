@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("OTC Automation")]
-[assembly: System.Reflection.AssemblyVersion("0.4.2.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.3.0")]
 
 internal static class DesktopApp
 {
@@ -50,6 +50,7 @@ internal sealed class DesktopWindow : Form
         this.smoke_path = smoke_path;
         if (smoke_path != null) profile_directory = Path.Combine(Path.GetDirectoryName(smoke_path), "desktop_profile");
         Text = "OTC Automation";
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1120, 860);
         MinimumSize = new Size(780, 650);

@@ -22,7 +22,9 @@ $manifest_path = Join-Path $project_root 'desktop\app.manifest'
 $source_path = Join-Path $project_root 'desktop\desktop_app.cs'
 $updates_path = Join-Path $project_root 'desktop/desktop_updates.cs'
 $public_key_path = Join-Path $project_root 'desktop/update_public_key.xml'
-& $compiler_path /nologo /target:winexe /platform:x64 /optimize+ "/out:$executable_path" "/win32manifest:$manifest_path" /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll "/reference:$core_library" "/reference:$forms_library" "/resource:$public_key_path,update_public_key" $source_path $updates_path
+$icon_path = Join-Path $cache_directory 'otc_48.ico'
+& (Join-Path $PSScriptRoot 'desktop_icon_build.ps1') -output_path $icon_path
+& $compiler_path /nologo /target:winexe /platform:x64 /optimize+ "/out:$executable_path" "/win32manifest:$manifest_path" "/win32icon:$icon_path" /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll "/reference:$core_library" "/reference:$forms_library" "/resource:$public_key_path,update_public_key" $source_path $updates_path
 if ($LASTEXITCODE -ne 0) { throw 'Desktop compilation failed.' }
 & $compiler_path /nologo /target:exe /platform:x64 /optimize+ /reference:System.Security.dll "/out:$(Join-Path $output_directory 'credential_vault.exe')" (Join-Path $project_root 'desktop/credential_vault.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Credential vault compilation failed.' }

@@ -82,6 +82,7 @@ internal sealed class SetupWindow : Form
     internal SetupWindow(string smoke_report = null, bool update_mode = false)
     {
         Text = "OTC Automation Setup"; ClientSize = new Size(620, 410); MinimumSize = Size; MaximizeBox = false;
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 10);
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("setup_manifest"))
         using (var reader = new StreamReader(stream)) manifest = new JavaScriptSerializer().Deserialize<SetupManifest>(reader.ReadToEnd());

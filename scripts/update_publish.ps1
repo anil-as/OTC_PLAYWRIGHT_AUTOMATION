@@ -42,4 +42,8 @@ $latest_path = Join-Path $project_root '.desktop_cache/update_signing/latest.jso
 [System.IO.File]::WriteAllText($latest_path, $envelope, (New-Object System.Text.UTF8Encoding($false)))
 aws s3 cp $latest_path "s3://$bucket/updates/latest.json" --profile $profile --region $region --content-type application/json --cache-control 'no-store' --only-show-errors
 if ($LASTEXITCODE -ne 0) { throw 'Latest release publication failed.' }
+# The common download is mutable: prevent caches retaining a previous installer at this URL.
+aws s3 cp "s3://$bucket/$key" "s3://$bucket/updates/otc_setup.exe" --profile $profile --region $region --metadata-directive REPLACE --content-type application/octet-stream --content-disposition 'attachment; filename="otc_setup.exe"' --cache-control 'no-store' --metadata "sha256=$sha256,version=$version" --only-show-errors
+if ($LASTEXITCODE -ne 0) { throw 'Signed update published, but the common download link could not be refreshed. Retry publishing the same release.' }
 Write-Output "Published signed update $version to ${release_root}latest.json"
+Write-Output "Common download: ${release_root}otc_setup.exe"

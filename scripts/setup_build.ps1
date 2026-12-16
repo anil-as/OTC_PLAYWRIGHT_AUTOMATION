@@ -55,13 +55,15 @@ try {
     }
 } finally { $archive.Dispose() }
 $manifest = @{
-    version = '0.4.2'; payload_sha256 = (Get-FileHash -LiteralPath $payload_path -Algorithm SHA256).Hash.ToLowerInvariant()
+    version = '0.4.3'; payload_sha256 = (Get-FileHash -LiteralPath $payload_path -Algorithm SHA256).Hash.ToLowerInvariant()
     web_view_sha256 = (Get-FileHash -LiteralPath $web_view_setup -Algorithm SHA256).Hash.ToLowerInvariant(); components = $components
 }
 $manifest_path = Join-Path $cache_directory 'setup_manifest.json'
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifest_path -Encoding UTF8
 $compiler_path = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $output_path = Join-Path $project_root 'release/otc_setup.exe'
-& $compiler_path /nologo /target:winexe /platform:x64 /optimize+ "/out:$output_path" "/win32manifest:$(Join-Path $project_root 'desktop/app.manifest')" /reference:System.dll /reference:System.Core.dll /reference:Microsoft.CSharp.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "/resource:$payload_path,application_payload" "/resource:$manifest_path,setup_manifest" (Join-Path $project_root 'desktop/setup_engine.cs') (Join-Path $project_root 'desktop/setup_app.cs')
+$icon_path = Join-Path $project_root '.desktop_cache/otc_48.ico'
+if (!(Test-Path -LiteralPath $icon_path)) { & (Join-Path $PSScriptRoot 'desktop_icon_build.ps1') -output_path $icon_path }
+& $compiler_path /nologo /target:winexe /platform:x64 /optimize+ "/out:$output_path" "/win32manifest:$(Join-Path $project_root 'desktop/app.manifest')" "/win32icon:$icon_path" /reference:System.dll /reference:System.Core.dll /reference:Microsoft.CSharp.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "/resource:$payload_path,application_payload" "/resource:$manifest_path,setup_manifest" (Join-Path $project_root 'desktop/setup_engine.cs') (Join-Path $project_root 'desktop/setup_app.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Setup compilation failed.' }
 Write-Output ('Setup ready: {0} ({1:N2} MB). Dependencies download during installation.' -f $output_path, ((Get-Item -LiteralPath $output_path).Length / 1MB))
