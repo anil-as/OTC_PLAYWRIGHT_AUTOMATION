@@ -85,7 +85,7 @@ test('failed login does not authenticate and failed business work is never retri
   await new Promise(resolve => setTimeout(resolve, 30));
   const repeated = await request('/local/runs', input, headers);
   assert.equal(repeated.body.job.status, 'failed'); assert.equal(calls, 1);
-  assert.equal((await request('/local/session')).body.authenticated, false);
+  assert.equal((await request('/local/session')).body.authenticated, true);
   await api.close();
   const { ApiStore } = require('../../dist/api/store');
   const store = new ApiStore(path.join(directory, 'jobs.sqlite'));
@@ -154,4 +154,86 @@ test('native workbook source is restricted, refresh reads edits and settings sur
   fs.unlinkSync(source);
   const unavailable = await fetch(`http://127.0.0.1:${restored.server.address().port}/local/refresh_workbook`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});
   assert.equal(unavailable.status,422);
+});
+
+async function verification_fixture(t, runner, vault) {
+  const { ApiStore } = require('../../dist/api/store');
+  const { Workbooks } = require('../../dist/api/workbooks');
+  const { LocalExecution } = require('../../dist/api/local_execution');
+  fs.mkdirSync('test_results/api', {recursive:true});
+  const directory = fs.mkdtempSync(path.resolve('test_results/api/verification_'));
+  const store = new ApiStore(path.join(directory,'jobs.sqlite'));
+  const workbooks = new Workbooks(store,directory);
+  let now = 1000000;
+  const local = new LocalExecution(store,workbooks,directory,runner,vault,() => now);
+  t.after(async () => { await local.close(); store.close(); });
+  const input = {workbook_id:workbooks.upload(approved_workbook(),'fixture.xlsx').id,selection:'1',date:'',date_column:'RequestedDate'};
+  return {local,input,store,advance: milliseconds => { now += milliseconds; }};
+}
+async function settle_verification(local) {
+  for(let i=0;i<100;i++) {
+    if(!local.status().busy) return;
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.fail('Fixture operation did not settle');
+}
+
+test('background checks restore encrypted credentials, obey the interval and defer during workflows', async t => {
+  const calls = [];
+  let finish_run; const finished = new Promise(resolve => { finish_run = resolve; });
+  let finish_check; const checked = new Promise(resolve => { finish_check = resolve; });
+  const {local,input,advance,store} = await verification_fixture(t, async request => {
+    calls.push({action:request.action,background:request.background});
+    if(request.action === 'workflow') await finished;
+    if(calls.filter(call => call.action === 'login').length === 2 && request.action === 'login') await checked;
+  }, {load:async()=>credentials,save:async()=>{},clear:async()=>{}});
+  try {
+  assert.equal(local.start_verification().verification.checking,true);
+  await settle_verification(local);
+  assert.equal(local.status().authenticated,true);
+  assert.equal(local.status().verification.next_check_at - local.status().verification.verified_at,30*60*1000);
+  await local.verify_if_due();
+  assert.deepEqual(calls,[{action:'login',background:true}]);
+  const run = local.create(input,'interval_workflow_01');
+  advance(30*60*1000);
+  await local.verify_if_due();
+  assert.equal(calls.filter(call => call.action === 'login').length,1);
+  finish_run(); await settle_verification(local);
+  assert.equal(store.get_job(run.job.id).status,'completed');
+  const checking = local.verify_if_due();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(local.status().verification.checking,true);
+  assert.throws(()=>local.create(input,'during_check_002'), /operation is already running/);
+  finish_check(); await checking; await settle_verification(local);
+  assert.equal(local.status().authenticated,true);
+  assert.deepEqual(calls,[{action:'login',background:true},{action:'workflow',background:undefined},{action:'login',background:true}]);
+  assert.equal(JSON.stringify(local.status()).includes(credentials.password),false);
+  local.prepare_close(); advance(30*60*1000); await local.verify_if_due();
+  assert.equal(calls.length,3);
+  } finally { finish_run(); finish_check(); }
+});
+
+test('failed background verification blocks runs, keeps the vault and pauses until explicit retry', async t => {
+  let reject = false; let checks = 0; let saved = {...credentials};
+  const {local,input,advance} = await verification_fixture(t, async request => {
+    if(request.action === 'login') { checks++; if(reject) throw new Error('private server detail'); }
+    else throw new Error('Business form failed');
+  }, {load:async()=>saved,save:async value=>{saved={...value};},clear:async()=>{saved=undefined;}});
+  local.start_verification(); await settle_verification(local);
+  const first = local.create(input,'business_failure_01'); await settle_verification(local);
+  assert.equal(first.job.status,'failed');
+  assert.equal(local.status().authenticated,true);
+  assert.equal(checks,1);
+  reject = true; advance(30*60*1000); await local.verify_if_due();
+  assert.equal(local.status().authenticated,false);
+  assert.match(local.status().verification.error,/Check VPN and credentials/);
+  assert.equal(local.status().verification.next_check_at,null);
+  assert.equal(JSON.stringify(local.status()).includes('private server detail'),false);
+  assert.deepEqual(saved,credentials);
+  assert.throws(()=>local.create(input,'blocked_run_001'),/Sign in to JDE first/);
+  advance(60*60*1000); await local.verify_if_due(); assert.equal(checks,2);
+  reject = false; await local.login_saved();
+  assert.equal(local.status().authenticated,true);
+  assert.equal(checks,3);
+  local.logout(); advance(60*60*1000); await local.verify_if_due(); assert.equal(checks,3);
 });

@@ -22,14 +22,15 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright_report' }]],
   use: {
     // Keep the browser visible for npm test, login, sales and direct Playwright commands.
-    headless: false,
+    headless: process.env.OTC48_DESKTOP_MODE === '1' && process.env.OTC48_BACKGROUND_LOGIN === '1',
     // Capture the initial failed run too; workflow retries can create duplicate orders.
     trace: 'retain-on-failure',
   },
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      // Use the installed full Chromium in headless mode too; the small installer does not ship a second headless-shell runtime.
+      use: { ...devices['Desktop Chrome'], channel: 'chromium' },
     },
   ],
 });

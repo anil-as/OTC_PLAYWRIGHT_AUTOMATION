@@ -4,21 +4,25 @@ import * as XLSX from 'xlsx';
 import { create_api } from '../../src/api/app';
 import { sample_workbook } from '../../src/api/workbooks';
 
-const test = base.extend<{ local_service: { url: string; calls: string[]; finish: () => void } }>({
+const test = base.extend<{ local_service: { url: string; calls: string[]; finish: () => void; pause_checks: () => () => void; reject_checks: () => void } }>({
   local_service: async ({ context }, use, test_info) => {
     const calls: string[] = [];
+    let verification_gate: Promise<void> | undefined;
+    let reject_background = false;
+    const pause_checks = () => { let release!: () => void; verification_gate = new Promise<void>(resolve => { release = resolve; }); return release; };
     let saved: { user_id: string; password: string } | undefined;
     let finish!: () => void;
     const finished = new Promise<void>(resolve => { finish = resolve; });
     const api = create_api({ data_directory: test_info.outputPath('local_service'), token: 'local-browser-fixture-not-a-real-token', credential_vault: { load: async () => saved, save: async value => { saved = { ...value }; }, clear: async () => { saved = undefined; } }, local_runner: async request => {
       calls.push(request.action);
+      if(request.background) { await verification_gate; if(reject_background) throw new Error('Fixture VPN disconnected'); }
       if (request.action === 'login' && request.credentials.password !== 'fixture_password') throw new Error('Rejected fixture login');
       if (request.action === 'workflow') { request.on_activity?.('[Sales] Starting fixture order'); request.on_activity?.('fixture_password'); await finished; if(request.credentials.user_id === 'failing_user') throw new Error('Fixture workflow stopped'); return { summary: [{ test_no: '1', order_number: '12345', load_number: '9876' }] }; }
     } });
     api.server.listen(0, '127.0.0.1'); await once(api.server, 'listening');
     const address = api.server.address();
     if (!address || typeof address === 'string') throw new Error('No local fixture address');
-    try { await use({ url: `http://127.0.0.1:${address.port}`, calls, finish }); }
+    try { await use({ url: `http://127.0.0.1:${address.port}`, calls, finish, pause_checks, reject_checks: () => { reject_background = true; } }); }
     finally { finish(); try { await context.close(); } finally { await api.close(); } }
   },
 });
@@ -202,7 +206,8 @@ test('failed run stays on its own log screen and returns to preparation without 
   await expect(page.locator('#run_panel')).toBeVisible();
   await expect(page.locator('#execution_panel')).toBeHidden();
   await expect(page.locator('#run_workflow')).toBeDisabled();
-  await expect(page.locator('#sign_in_notice')).toBeVisible();
+  await expect(page.locator('#session_readiness')).toHaveText('Sign-in verified');
+  await expect(page.locator('#confirm_live')).not.toBeChecked();
   expect(local_service.calls.filter(action => action === 'workflow')).toHaveLength(1);
 });
 
@@ -218,6 +223,10 @@ test('saved credentials have an explicit verification action and every disabled 
   await page.locator('#review_to_run').click();
   await page.request.post(local_service.url + '/local/logout', {data:{}});
   await page.reload();
+  await expect(page.locator('#session_readiness')).toHaveText('Sign-in verified');
+  await page.locator('#profile_menu summary').click();
+  await page.locator('#change_credentials').click();
+  await page.locator('#nav_run').click();
   await expect(page.locator('#run_panel')).toBeVisible();
   await expect(page.locator('#run_block_reason')).toContainText('Verify your JDE sign-in');
   await expect(page.locator('#run_workflow')).toBeDisabled();
@@ -257,7 +266,7 @@ test('viewing or reloading a previous failed run cannot revoke a newly verified 
   local_service.finish();
   await expect(page.locator('#run_status')).toContainText('Run failed');
   await page.locator('#return_to_run').click();
-  await page.locator('#verify_credentials').click();
+  await page.locator('#nav_credentials').click();
   await page.locator('#jde_user').fill('fixture_user');
   await page.locator('#jde_password').fill('fixture_password');
   await page.locator('#sign_in_button').click();
@@ -369,4 +378,37 @@ test('preparation and output panes fit the window and copy their complete conten
   await page.setViewportSize({width:1120,height:860});
   await page.screenshot({path:'test_results/otc_48_output_panes.png'});
   expect(local_service.calls.filter(action => action === 'workflow')).toHaveLength(1);
+});
+
+test('saved sign-in restores automatically and a failed background check offers explicit recovery', async ({ page, local_service }) => {
+  await page.goto(local_service.url);
+  await expect(page.locator('#remember_credentials')).toBeChecked();
+  await page.locator('#jde_user').fill('fixture_user');
+  await page.locator('#jde_password').fill('fixture_password');
+  await page.locator('#sign_in_button').click();
+  await expect(page.locator('#excel_setup')).toBeVisible();
+  await expect(page.locator('#choose_workbook')).toBeEnabled();
+  await page.request.post(local_service.url+'/local/logout',{data:{}});
+  const release = local_service.pause_checks();
+  try {
+    await page.reload();
+    await expect(page.locator('#session_readiness')).toHaveText('Checking in background');
+    await expect(page.locator('#sign_in')).toBeHidden();
+    await expect(page.locator('#choose_workbook')).toBeDisabled();
+    release();
+    await expect(page.locator('#session_readiness')).toHaveText('Sign-in verified');
+    await expect(page.locator('#choose_workbook')).toBeEnabled();
+    expect(local_service.calls).toEqual(['login','login']);
+    await page.request.post(local_service.url+'/local/logout',{data:{}});
+    local_service.reject_checks();
+    await page.reload();
+    await expect(page.locator('#verification_status')).toContainText('Check VPN and credentials');
+    await expect(page.locator('#run_workflow')).toBeDisabled();
+    const saved = await (await page.request.get(local_service.url+'/local/saved_credentials')).json();
+    expect(saved.available).toBe(true);
+    expect(await page.content()).not.toContain('fixture_password');
+    await page.locator('#nav_credentials').click();
+    await expect(page.locator('#use_saved')).toBeEnabled();
+    expect(local_service.calls).toEqual(['login','login','login']);
+  } finally { release(); }
 });

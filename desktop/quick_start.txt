@@ -7,12 +7,12 @@ The installation is per Windows user and creates a Start-menu shortcut and an Ap
 Choose Set up JDE credentials when installation finishes.
 1. Connect your Cisco VPN.
 2. Enter JDE credentials and choose Verify sign-in.
-3. Optionally select Remember credentials securely. Windows encrypts them for your current Windows account.
+3. Remember credentials securely is selected by default. Windows encrypts them for your current Windows account. You may uncheck it to keep credentials only until the app closes.
 4. Download the Excel template, replace DEMO values and select your file in Excel setup.
 5. Continue to Run preparation, preview the test selection, review and confirm before choosing Run in JDE.
 
 Use Change JDE credentials in the application whenever credentials change. Saved credentials are replaced only after a successful verification. Leaving Remember unchecked after verification removes the previous saved credentials.
-Sign-in verification is required again for a new application session, including when using saved credentials.
+Saved credentials are checked automatically in a hidden browser at app startup and every 30 minutes while idle. A running workflow delays the check. A failed check blocks new runs and pauses automatic checks until you explicitly retry or change credentials. Failed workflows are never replayed; a business failure alone does not clear verified credentials.
 
 Run in JDE performs real business submissions. Verification of sign-in alone does not submit orders.
 Keep VPN and the application open during a run. Normal closure is blocked while a JDE operation is active.

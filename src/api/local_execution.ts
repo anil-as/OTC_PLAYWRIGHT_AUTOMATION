@@ -12,6 +12,7 @@ export interface LocalRunRequest {
   action: 'login' | 'workflow'; credentials: LocalCredentials;
   output_directory: string; workbook_path?: string; input?: JobInput;
   on_activity?: (message: string) => void;
+  background?: boolean;
 }
 export interface LocalOutcome { summary: { test_no: string; order_number: string; load_number: string }[] }
 export type LocalRunner = (request: LocalRunRequest) => Promise<LocalOutcome | void>;
@@ -32,6 +33,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
   }
   Object.assign(environment, {
     OTC48_DESKTOP_MODE: '1', JDE_USER_ID: request.credentials.user_id, JDE_PASSWORD: request.credentials.password,
+    OTC48_BACKGROUND_LOGIN: request.action === 'login' && request.background ? '1' : '0',
     OTC48_ARTIFACT_RUN_ID: randomUUID(), OTC48_DESKTOP_OUTPUT: request.output_directory,
     PLAYWRIGHT_BROWSERS_PATH: join(root, 'browser_runtime'), PLAYWRIGHT_NO_COPY_PROMPT: '1',
     OTC48_EXCEL_FILE: request.workbook_path || '', OTC48_TEST_NOS: request.input?.selection || 'all',
@@ -68,9 +70,16 @@ export class LocalExecution {
   private credentials?: LocalCredentials;
   private task?: Promise<LocalOutcome | void>;
   private closing = false;
+  private verification_timer?: ReturnType<typeof setTimeout>;
+  private automatic_verification = false;
+  private verification_checking = false;
+  private verified_at?: number;
+  private verification_error = '';
+  private readonly verification_interval_ms = 30 * 60 * 1000;
 
   constructor(private readonly store: ApiStore, private readonly workbooks: Workbooks,
-    private readonly directory: string, private readonly runner: LocalRunner, private readonly vault?: CredentialVault) {
+    private readonly directory: string, private readonly runner: LocalRunner, private readonly vault?: CredentialVault,
+    private readonly now: () => number = Date.now) {
     for (const job of store.pending_jobs().filter(entry => entry.mode === 'live')) {
       job.status = 'interrupted';
       store.update_job(job, 'Desktop stopped during a live run. Business outcome requires review; this run will not be replayed.');
@@ -78,11 +87,60 @@ export class LocalExecution {
   }
 
   /** Expose readiness without returning user IDs, passwords or browser session state. */
-  status() { return { authenticated: !!this.credentials, busy: !!this.task }; }
+  status() { return { authenticated: !!this.credentials, busy: !!this.task,
+    verification: { checking: this.verification_checking, verified_at: this.verified_at ?? null,
+      next_check_at: this.automatic_verification && this.verified_at !== undefined ? this.verified_at + this.verification_interval_ms : null,
+      interval_minutes: 30, error: this.verification_error } }; }
+
+  /** Enable idle checks once per app session. Repeated calls never create overlapping or early logins. */
+  start_verification() {
+    if (!this.closing) { this.automatic_verification = true; void this.verify_if_due(); }
+    return this.status();
+  }
+
+  private schedule_verification(delay_ms?: number) {
+    clearTimeout(this.verification_timer);
+    if (!this.automatic_verification || this.closing) return;
+    const remaining = this.verified_at === undefined ? 0 : this.verified_at + this.verification_interval_ms - this.now();
+    this.verification_timer = setTimeout(() => { void this.verify_if_due(); }, delay_ms ?? Math.max(0, remaining));
+    this.verification_timer.unref();
+  }
+
+  /** A background login owns the operation lock, never overlaps a workflow and never retries a failed check automatically. */
+  async verify_if_due() {
+    if (!this.automatic_verification || this.closing) return;
+    if (this.task) { this.schedule_verification(60_000); return; }
+    if (this.credentials && this.verified_at !== undefined && this.now() < this.verified_at + this.verification_interval_ms) {
+      this.schedule_verification(); return;
+    }
+    clearTimeout(this.verification_timer);
+    this.verification_checking = true;
+    // Reserve the lock before reading the encrypted vault, so Run cannot race that asynchronous read.
+    this.task = Promise.resolve().then(async () => {
+      const credentials = this.credentials || await this.vault?.load();
+      if (!credentials) { this.automatic_verification = false; return; }
+      await this.runner({ action: 'login', background: true, credentials, output_directory: join(this.directory, 'live', randomUUID()) });
+      this.credentials = credentials;
+      this.verified_at = this.now();
+      this.verification_error = '';
+    });
+    try { await this.task; }
+    catch {
+      this.credentials = undefined;
+      this.verification_error = 'Background sign-in did not complete. Check VPN and credentials, then retry verification.';
+      this.automatic_verification = false;
+    } finally {
+      this.task = undefined;
+      this.verification_checking = false;
+      this.schedule_verification();
+    }
+  }
 
   /** Verify login using the existing JDE session helper; keep credentials only after a successful check. */
   async login(value: unknown) {
     if (this.task || this.closing) throw new ApiError(409, 'busy', 'Wait for the current operation to finish.');
+    this.automatic_verification = false;
+    clearTimeout(this.verification_timer);
     this.credentials = undefined;
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ApiError(400, 'invalid_credentials', 'Enter JDE credentials.');
     const fields = value as Record<string, unknown>;
@@ -103,9 +161,16 @@ export class LocalExecution {
         catch { throw new ApiError(503, 'credential_storage_unavailable', 'JDE sign-in succeeded, but Windows could not save credentials securely. Leave Remember unchecked to retry for this session.'); }
       } else await this.vault?.clear();
       this.credentials = credentials;
+      this.verified_at = this.now();
+      this.verification_error = '';
+      this.automatic_verification = true;
     }
-    catch (error) { if (error instanceof ApiError) throw error; throw new ApiError(422, 'login_failed', 'JDE sign-in did not complete. Check VPN, credentials and browser availability.'); }
-    finally { this.task = undefined; }
+    catch (error) {
+      this.automatic_verification = false;
+      if (error instanceof ApiError) throw error;
+      throw new ApiError(422, 'login_failed', 'JDE sign-in did not complete. Check VPN, credentials and browser availability.');
+    }
+    finally { this.task = undefined; this.schedule_verification(); }
     return this.status();
   }
 
@@ -115,12 +180,17 @@ export class LocalExecution {
     catch { return { available: false, user_id: '', storage_available: !!this.vault, error: 'Saved credentials could not be read. Enter and verify replacements.' }; }
   }
 
-  /** Reverify stored credentials on each application session before allowing business submissions. */
+  /** Explicitly retry stored credentials after a failed background check or credential change. */
   async login_saved() {
     if (this.task || this.closing) throw new ApiError(409, 'busy', 'Wait for the current operation to finish.');
+    this.automatic_verification = false;
+    clearTimeout(this.verification_timer);
+    this.credentials = undefined;
     let saved: LocalCredentials | undefined;
-    try { saved = await this.vault?.load(); }
+    this.task = Promise.resolve().then(async () => { saved = await this.vault?.load(); });
+    try { await this.task; }
     catch { throw new ApiError(422, 'saved_login_unavailable', 'Saved credentials could not be read. Enter new credentials.'); }
+    finally { this.task = undefined; }
     if (!saved) throw new ApiError(404, 'no_saved_credentials', 'No saved credentials are available.');
     return this.login({ ...saved, remember: true });
   }
@@ -129,6 +199,8 @@ export class LocalExecution {
   logout() {
     if (this.task) throw new ApiError(409, 'busy', 'Wait for the current operation to finish.');
     this.credentials = undefined;
+    this.automatic_verification = false;
+    clearTimeout(this.verification_timer);
     return this.status();
   }
 
@@ -166,9 +238,9 @@ export class LocalExecution {
     }, error => {
       if (error instanceof LocalRunError) { job.summary = error.summary; job.detail = error.message; }
       job.status = 'failed';
-      this.credentials = undefined;
+      // A business failure does not establish that credentials are invalid. Keep the interval policy.
       this.store.update_job(job, 'Workflow stopped. Some actions may have been submitted; review JDE before another run. No action was automatically replayed.');
-    }).finally(() => { this.task = undefined; });
+    }).finally(() => { this.task = undefined; this.schedule_verification(); });
     return { job, replayed: false };
   }
 
@@ -176,10 +248,11 @@ export class LocalExecution {
   prepare_close() {
     if (this.task) throw new ApiError(409, 'busy', 'A JDE operation is running. Keep the application open until it finishes.');
     this.closing = true;
+    clearTimeout(this.verification_timer);
     this.credentials = undefined;
     return { ready: true };
   }
 
   /** Shutdown waits for live work rather than killing an uncertain business submission. */
-  async close() { this.closing = true; try { await this.task; } finally { this.credentials = undefined; } }
+  async close() { this.closing = true; clearTimeout(this.verification_timer); try { await this.task; } finally { this.credentials = undefined; } }
 }

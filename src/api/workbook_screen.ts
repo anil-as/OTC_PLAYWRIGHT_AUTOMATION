@@ -3,7 +3,7 @@ export const workbook_html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OTC Automation · OTC Automation</title><link rel="stylesheet" href="/ui/workbook.css"><script defer src="/ui/workbook.js"></script></head>
 <body><aside class="sidebar"><a class="brand" href="#" aria-label="OTC Automation home"><span class="logo_48" aria-hidden="true"><svg viewBox="0 0 64 64" width="40" height="40" aria-hidden="true"><rect width="64" height="64" rx="9" fill="#274b80"/><rect x="10" y="18" width="4" height="4" fill="white"/><rect x="22" y="18" width="4" height="4" fill="white"/><rect x="10" y="22" width="4" height="4" fill="white"/><rect x="22" y="22" width="4" height="4" fill="white"/><rect x="10" y="26" width="4" height="4" fill="white"/><rect x="22" y="26" width="4" height="4" fill="white"/><rect x="10" y="30" width="4" height="4" fill="white"/><rect x="14" y="30" width="4" height="4" fill="white"/><rect x="18" y="30" width="4" height="4" fill="white"/><rect x="22" y="30" width="4" height="4" fill="white"/><rect x="26" y="30" width="4" height="4" fill="white"/><rect x="22" y="34" width="4" height="4" fill="white"/><rect x="22" y="38" width="4" height="4" fill="white"/><rect x="22" y="42" width="4" height="4" fill="white"/><rect x="34" y="18" width="4" height="4" fill="white"/><rect x="38" y="18" width="4" height="4" fill="white"/><rect x="42" y="18" width="4" height="4" fill="white"/><rect x="46" y="18" width="4" height="4" fill="white"/><rect x="50" y="18" width="4" height="4" fill="white"/><rect x="34" y="22" width="4" height="4" fill="white"/><rect x="50" y="22" width="4" height="4" fill="white"/><rect x="34" y="26" width="4" height="4" fill="white"/><rect x="50" y="26" width="4" height="4" fill="white"/><rect x="34" y="30" width="4" height="4" fill="white"/><rect x="38" y="30" width="4" height="4" fill="white"/><rect x="42" y="30" width="4" height="4" fill="white"/><rect x="46" y="30" width="4" height="4" fill="white"/><rect x="50" y="30" width="4" height="4" fill="white"/><rect x="34" y="34" width="4" height="4" fill="white"/><rect x="50" y="34" width="4" height="4" fill="white"/><rect x="34" y="38" width="4" height="4" fill="white"/><rect x="50" y="38" width="4" height="4" fill="white"/><rect x="34" y="42" width="4" height="4" fill="white"/><rect x="38" y="42" width="4" height="4" fill="white"/><rect x="42" y="42" width="4" height="4" fill="white"/><rect x="46" y="42" width="4" height="4" fill="white"/><rect x="50" y="42" width="4" height="4" fill="white"/></svg></span><span class="brand_name">OTC<span>Automation</span></span></a><p class="nav_label">WORKSPACE</p><nav aria-label="Main navigation"><button id="nav_run" type="button" hidden><span class="nav_icon" aria-hidden="true">&#9655;</span>Run preparation</button><button id="nav_excel" type="button" aria-label="Excel setup" hidden><span class="nav_icon" aria-hidden="true">&#9638;</span>Excel setup</button><button id="nav_activity" type="button" hidden><span class="nav_icon" aria-hidden="true">&#9776;</span>Run activity</button><button id="nav_credentials" type="button" hidden><span class="nav_icon" aria-hidden="true">&#9675;</span>JDE sign-in</button></nav><div class="sidebar_bottom"><span class="local_dot"></span><div>Local workspace<small>VPN required for JDE</small></div></div></aside><header><div><span class="breadcrumb">Workspace / </span><strong id="screen_title">Getting started</strong></div><div class="navigation"><button id="check_update" class="secondary compact" type="button" hidden>Check updates</button><span class="badge">Simulation workspace</span><details id="profile_menu" hidden><summary aria-label="Profile" title="Profile"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></summary><div class="profile_actions"><button id="open_credentials" type="button">Verify JDE sign-in</button><button id="change_credentials" type="button" hidden>Change JDE credentials</button></div></details></div></header>
-<main><div id="update_notice" class="card" role="status" hidden><span id="update_message"></span> <button id="install_update" class="primary" type="button" hidden>Download and update</button></div><section id="sign_in" class="card" hidden><p class="eyebrow">STEP 1 - JDE SIGN-IN</p><h1>Connect to JD Edwards</h1><p>Connect your Cisco VPN first. Credentials are used on this computer. You can optionally save them encrypted for your Windows user.</p><form id="login_form"><label>JDE user ID<input id="jde_user" autocomplete="username" maxlength="128" required></label><label>Password<input id="jde_password" type="password" autocomplete="off" maxlength="512" required></label><label class="remember"><input id="remember_credentials" type="checkbox" disabled>Remember credentials securely on this Windows account</label><button id="use_saved" class="secondary" type="button" hidden>Verify saved credentials</button><button class="primary" id="sign_in_button" type="submit">Verify sign-in</button></form><p id="login_status" role="status"></p></section>
+<main><div id="update_notice" class="card" role="status" hidden><span id="update_message"></span> <button id="install_update" class="primary" type="button" hidden>Download and update</button></div><section id="sign_in" class="card" hidden><p class="eyebrow">STEP 1 - JDE SIGN-IN</p><h1>Connect to JD Edwards</h1><p>Connect your Cisco VPN first. Credentials are used on this computer. Credentials are saved encrypted for your Windows user. Verification runs automatically at startup and every 30 minutes while idle.</p><p id="verification_status" role="status"></p><form id="login_form"><label>JDE user ID<input id="jde_user" autocomplete="username" maxlength="128" required></label><label>Password<input id="jde_password" type="password" autocomplete="off" maxlength="512" required></label><label class="remember"><input id="remember_credentials" type="checkbox" disabled>Remember credentials securely on this Windows account</label><button id="use_saved" class="secondary" type="button" hidden>Verify saved credentials</button><button class="primary" id="sign_in_button" type="submit">Verify sign-in</button></form><p id="login_status" role="status"></p></section>
 <div id="workbook_setup"><div id="excel_setup"><div class="intro"><p class="eyebrow">WORKBOOK SETUP</p><h1>Start with your Excel workbook.</h1><p>Download the sample, replace the dummy values, then choose the file you want to use.</p></div>
 <div class="cards"><section class="card"><span class="step">01</span><h2>Get the correct format</h2><p>A fresh Excel workbook with the Header, Detail and Others sheets, required columns and dummy values.</p><button id="download_sample" class="secondary" type="button">Download sample Excel</button><p class="hint">Available anytime, even if you delete your previous copy.</p><p id="download_status" role="status"></p></section>
 <section class="card"><span class="step">02</span><h2>Choose your workbook</h2><p>Update the sample in Excel and save it. Choose your completed workbook using the file picker.</p><button id="choose_workbook" class="primary" type="button">Choose Excel file</button><input id="workbook_file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Excel workbook" hidden><p class="hint">Excel .xlsx files, up to 5 MB.</p><p id="file_status" role="status">No workbook selected.</p></section></div>
@@ -32,6 +32,9 @@ let selected_workbook = null;
 let busy = false;
 let local_mode = false;
 let signed_in = false;
+let background_checking = false;
+let verification_error = "";
+let checks_started = false;
 let running = false;
 let preview_valid = false;
 let preview_count = 0;
@@ -153,25 +156,32 @@ function set_pending(value) {
   else sessionStorage.removeItem('pending_live_run');
 }
 function update_run() {
-  by_id('review_to_run').disabled = busy || running || !selected_workbook;
-  by_id('change_credentials').disabled = busy || running || !!pending_request;
+  by_id('choose_workbook').disabled = busy || running || background_checking;
+  by_id('filters').disabled = busy || running || background_checking || !selected_workbook;
+  by_id('sign_in_button').disabled = busy || running || background_checking;
+  by_id('use_saved').disabled = busy || running || background_checking;
+  by_id('review_to_run').disabled = busy || running || background_checking || !selected_workbook;
+  by_id('change_credentials').disabled = busy || running || background_checking || !!pending_request;
   for(const id of ['nav_excel','nav_run','nav_activity','nav_credentials','view_excel','check_update','install_update','verify_credentials','open_credentials']) by_id(id).disabled = busy || running || !!pending_request;
+  for(const id of ['view_excel','verify_credentials','open_credentials','install_update']) by_id(id).disabled ||= background_checking;
   by_id('back_to_excel').disabled = running || !!pending_request;
   by_id('return_to_run').disabled = busy || running || !!pending_request;
   by_id('view_run').disabled = busy || running || !!pending_request;
   const reason = pending_request ? 'Submission status is unknown. Open Run activity and check its status before continuing.' :
     running ? 'A workflow is running. Wait for it to finish.' : busy ? (busy_reason || 'An operation is in progress. Please wait.') :
-    !signed_in ? 'Verify your JDE sign-in with VPN connected before running.' :
+    background_checking ? 'Checking saved sign-in in the background. Keep VPN connected.' :
+    !signed_in ? (verification_error || 'Verify your JDE sign-in with VPN connected before running.') :
     !selected_workbook ? 'Choose an Excel workbook in Excel setup.' :
     !preview_valid ? 'Preview the selected tests again to validate the current Excel file.' :
     !by_id('confirm_live').checked ? 'Review the preview and check the approval box before running.' : '';
   by_id('run_workflow').disabled = !!reason;
   by_id('run_workflow').title = reason || 'Start the approved workflow in JDE';
-  by_id('run_workflow').setAttribute('aria-busy', String(busy || running));
+  by_id('run_workflow').setAttribute('aria-busy', String(busy || running || background_checking));
   by_id('run_block_reason').textContent = reason || 'Sign-in verified, workbook previewed and approval received.';
   by_id('run_readiness_title').textContent = reason ? 'Before you run' : 'Ready to run';
   by_id('verify_credentials').hidden = signed_in || running || !!pending_request;
-  by_id('session_readiness').textContent = signed_in ? 'Sign-in verified' : 'Verification required';
+  by_id('session_readiness').textContent = background_checking ? 'Checking in background' : signed_in ? 'Sign-in verified' : 'Verification required';
+  by_id('sign_in_notice').textContent = verification_error || 'Verify your credentials with VPN connected.';
   by_id('sign_in_notice').hidden = signed_in;
   by_id('workbook_readiness').textContent = selected_workbook ? selected_workbook.file_name : 'No workbook selected';
   by_id('selection_count').textContent = preview_valid ? preview_count + ' cases ready' : 'Preview required';
@@ -352,7 +362,7 @@ by_id('login_form').addEventListener('submit', async event => {
   by_id('jde_password').value = '';
   try {
     await request('/local/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(credentials) });
-    signed_in = true;
+    verification_error = ''; signed_in = true;
     by_id('sign_in').hidden = true;
     by_id('workbook_setup').hidden = false;
     screen(configured ? 'run' : 'excel');
@@ -363,16 +373,17 @@ async function refresh_saved() {
   const saved = await (await request('/local/saved_credentials')).json();
   by_id('use_saved').hidden = !saved.available;
   by_id('remember_credentials').disabled = !saved.storage_available;
-  by_id('remember_credentials').checked = !!saved.available;
+  by_id('remember_credentials').checked = saved.storage_available;
   if (saved.available) by_id('jde_user').value = saved.user_id;
   if (saved.error) by_id('login_status').textContent = saved.error;
+  return saved;
 }
 by_id('change_credentials').addEventListener('click', async () => {
   if (busy || running || pending_request) return;
   set_busy(true);
   try {
     await request('/local/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    session_revision++; signed_in = false; screen('profile');
+    verification_error = ''; session_revision++; signed_in = false; screen('profile');
     by_id('jde_password').value = ''; by_id('login_status').textContent = 'Enter and verify your new credentials. Saved credentials are replaced only after verification succeeds.';
     await refresh_saved();
   } catch (error) { show_error(error.message); }
@@ -385,7 +396,7 @@ by_id('use_saved').addEventListener('click', async () => {
   by_id('login_status').textContent = 'Verifying saved credentials with JDE. Keep VPN connected...';
   try {
     await request('/local/login_saved', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    signed_in = true; by_id('sign_in').hidden = true; by_id('workbook_setup').hidden = false;
+    verification_error = ''; signed_in = true; by_id('sign_in').hidden = true; by_id('workbook_setup').hidden = false;
     screen(configured ? 'run' : 'excel');
   } catch (error) { signed_in = false; by_id('login_status').textContent = error.message; }
   finally { by_id('use_saved').disabled = false; by_id('sign_in_button').disabled = false; set_busy(false); }
@@ -414,7 +425,7 @@ function render_job(job) {
   if (!running) { by_id('confirm_live').checked = false; }
   if (job.status === 'failed' || job.status === 'interrupted') {
     // Historical results do not change the service's current verified sign-in.
-    by_id('login_status').textContent = 'Review the previous run in JDE before signing in for another run.';
+    by_id('login_status').textContent = 'Review the previous run in JDE before starting another run.';
   }
   set_busy(false);
 }
@@ -425,7 +436,7 @@ async function poll_job() {
     if(!['running','queued'].includes(job.status)) {
       const revision = session_revision;
       const session = await (await request('/local/session')).json();
-      if(revision === session_revision) signed_in = session.authenticated;
+      if(revision === session_revision) apply_session(session);
     }
     render_job(job);
   }
@@ -475,6 +486,26 @@ by_id('check_run').addEventListener('click', async () => {
     }
   } catch { by_id('run_status').textContent = 'Status remains unknown. Do not submit again. Keep this window open and check again.'; }
 });
+// Session polling reads local state only. The service owns the 30-minute JDE check schedule.
+function apply_session(session) {
+  signed_in = session.authenticated;
+  background_checking = !!session.verification?.checking;
+  verification_error = session.verification?.error || '';
+  by_id('verification_status').textContent = background_checking ? 'Checking saved sign-in in the background...' :
+    verification_error || (signed_in ? 'Sign-in verified. Background checks run every 30 minutes while idle.' : 'Save and verify your sign-in once to enable automatic checks.');
+  update_run();
+}
+async function watch_session() {
+  if(!busy && !running && !pending_request) {
+    const revision = session_revision;
+    try {
+      const session = await (await request(checks_started ? '/local/session' : '/local/verification', checks_started ? {} : {method:'POST'})).json();
+      checks_started = true;
+      if(revision === session_revision && !busy && !running && !pending_request) apply_session(session);
+    } catch { /* A local status read never initiates or repeats a JDE action. */ }
+  }
+  setTimeout(watch_session, background_checking ? 1000 : 15000);
+}
 async function initialize_local() {
   try {
     const health = await (await request('/health')).json();
@@ -503,11 +534,12 @@ async function initialize_local() {
       by_id('run_selection').textContent = selected_workbook.file_name;
     }
 
-    await refresh_saved();
+    const saved = await refresh_saved();
     by_id('sign_in').hidden = signed_in;
-    screen(configured ? 'run' : signed_in ? 'excel' : 'profile');
+    screen(configured ? 'run' : signed_in || saved.available ? 'excel' : 'profile');
     set_busy(false);
     by_id('review_to_run').hidden = false;
+    setTimeout(watch_session, 1000);
     if (pending_request) {
       running = true; screen('execution'); by_id('check_run').hidden = false;
       by_id('run_status').textContent = 'A previous submission needs a status check. Do not start a new run.';
@@ -519,10 +551,14 @@ async function initialize_local() {
       by_id('view_run').hidden = false;
       if(['running','queued'].includes(active_job.status)) { render_job(active_job); poll_job(); }
       else {
-        const home = configured ? 'run' : signed_in ? 'excel' : 'profile';
+        const home = configured ? 'run' : signed_in || saved.available ? 'excel' : 'profile';
         render_job(active_job); screen(home);
       }
     }
+    const revision = session_revision;
+    checks_started = true;
+    const verification = await (await request('/local/verification', {method:'POST'})).json();
+    if(revision === session_revision && !busy) apply_session(verification);
   } catch (error) { show_error('Local startup could not be checked. Reopen the application.'); }
 }
 initialize_local();

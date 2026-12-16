@@ -54,6 +54,7 @@ test('packaged Chromium verifies sign-in against a local JDE fixture through the
   const output_directory = fs.mkdtempSync(path.resolve('test_results/desktop_login_'));
   const runner = create_playwright_runner(`http://127.0.0.1:${fixture.address().port}/login`);
   await runner({ action: 'login', credentials: { user_id: 'fixture_user', password: 'fixture_password_not_real' }, output_directory });
-  assert.equal(sign_ins, 1);
+  await runner({ action: 'login', background: true, credentials: { user_id: 'fixture_user', password: 'fixture_password_not_real' }, output_directory: path.join(output_directory,'background') });
+  assert.equal(sign_ins, 2, 'Both interactive and background login checks must reach the local fixture dashboard.');
   assert.equal(JSON.parse(fs.readFileSync(path.join(output_directory, 'execution_summary.json'))).success, true);
 });
