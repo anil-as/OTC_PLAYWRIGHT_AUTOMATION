@@ -15,6 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   simulation_checks:
+    name: TypeScript checks
     timeout-minutes: 20
     runs-on: windows-latest
     steps:
@@ -27,16 +28,36 @@ jobs:
       run: npm ci
     - name: TypeScript checks
       run: npm run typecheck
+  api_tests:
+    name: API tests
+    timeout-minutes: 20
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+        cache: npm
+    - name: Install dependencies
+      run: npm ci
     - name: Simulated API integration tests
       run: npm run api_test
   browser_regressions:
-    name: Browser regressions (${{ matrix.shard }}/2)
+    name: ${{ matrix.name }}
     timeout-minutes: 20
     runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        include:
+        - group: shared_jde_helpers
+          name: Shared JDE helpers
+        - group: sales_and_inventory
+          name: Sales and inventory tests
+        - group: load_and_freight
+          name: Load and freight tests
+        - group: desktop_ui
+          name: Desktop UI tests
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
@@ -48,14 +69,14 @@ jobs:
     - name: Install Playwright Browsers
       run: npx playwright install chromium
     - name: Simulated browser regressions (no JDE transactions)
-      run: npm run test_regression -- --workers=2 --retries=0 --shard=${{ matrix.shard }}/2
+      run: npm run test_regression -- --workers=2 --retries=0 --project=${{ matrix.group }}
     - uses: actions/upload-artifact@v4
       if: failure()
       with:
-        name: simulation_failure_${{ github.sha }}_shard_${{ matrix.shard }}
+        name: simulation_failure_${{ github.sha }}_${{ matrix.group }}
         path: test_results/regression/
         retention-days: 3
         if-no-files-found: ignore
   desktop_app:
-    needs: [simulation_checks, browser_regressions]
+    needs: [simulation_checks, api_tests, browser_regressions]
     uses: ./.github/workflows/desktop_demo.yml

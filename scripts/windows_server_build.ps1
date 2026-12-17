@@ -18,7 +18,7 @@ if (!(Test-Path -LiteralPath $license_path)) {
 & npm.cmd run api_build
 if ($LASTEXITCODE -ne 0) { throw 'API build failed.' }
 # Build from an allowlist; source credentials, real workbooks and runtime data never enter the package.
-$files = @('dist/api/app.js','dist/api/server.js','dist/api/store.js','dist/api/jobs.js','dist/api/local_execution.js','dist/api/credential_vault.js','dist/api/workbooks.js','dist/api/workbook_screen.js','dist/utils/excel_reader.js','dist/config/otc/48.config.js','dist/workflows/otc/48/simulated_job.js')
+$files = @('dist/api/app.js','dist/api/server.js','dist/api/store.js','dist/api/jobs.js','dist/api/local_execution.js','dist/api/credential_vault.js','dist/api/workbooks.js','dist/api/workbook_screen.js','dist/utils/excel_reader.js','dist/config/otc/48.config.js','dist/workflows/otc/48/simulated_job.js','dist/workflows/otc/48/run_selection.js')
 foreach ($file in $files) {
     $target_path = Join-Path $output_directory $file
     New-Item -ItemType Directory -Force (Split-Path $target_path -Parent) | Out-Null
@@ -28,6 +28,9 @@ New-Item -ItemType Directory -Force (Join-Path $output_directory 'node_modules')
 Copy-Item -LiteralPath (Join-Path $project_root 'node_modules/xlsx') -Destination (Join-Path $output_directory 'node_modules') -Recurse -Force
 Copy-Item -LiteralPath $runtime_path -Destination (Join-Path $output_directory 'runtime/node.exe') -Force
 Copy-Item -LiteralPath $license_path -Destination (Join-Path $output_directory 'node_license.txt') -Force
+# Validate imports from the packaged directory, not the development dist tree.
+& (Join-Path $output_directory 'runtime/node.exe') -e 'require(process.argv[1])' (Join-Path $output_directory 'dist/api/app.js')
+if ($LASTEXITCODE -ne 0) { throw 'Packaged API dependency check failed.' }
 Copy-Item -LiteralPath (Join-Path $project_root 'server/windows/install_server.ps1') -Destination $output_directory -Force
 Copy-Item -LiteralPath (Join-Path $project_root 'server/windows/quick_start.txt') -Destination $output_directory -Force
 $compiler_path = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
