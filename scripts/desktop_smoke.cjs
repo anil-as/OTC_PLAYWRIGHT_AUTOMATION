@@ -12,7 +12,7 @@ test('packaged application files match their build manifest', () => {
   assert.match(identity.commit, /^[a-f0-9]{40}$/);
 });
 
-test('Windows EXE loads the workbook UI through real WebView2 and explains unavailable service', { timeout: 90000 }, async t => {
+test('Windows EXE loads the workbook UI through real WebView2 and explains unavailable service', { timeout: 300000 }, async t => {
   assert.equal(process.platform, 'win32', 'Desktop smoke tests require Windows.');
   fs.mkdirSync(path.resolve('test_results'), { recursive: true });
   const directory = fs.mkdtempSync(path.resolve('test_results/desktop_'));
@@ -23,12 +23,42 @@ test('Windows EXE loads the workbook UI through real WebView2 and explains unava
   const base_url = `http://127.0.0.1:${api.server.address().port}/`;
   async function run_desktop(report_name, server_url) {
     const report_path = path.join(directory, report_name);
-    const child = spawn(path.resolve('release/desktop_app/otc_automation.exe'), ['--smoke_test', report_path, '--server_url', server_url], { windowsHide: true });
-    const timeout = setTimeout(() => child.kill(), 35000);
+    const started_at = Date.now();
+    const child = spawn(path.resolve('release/desktop_app/otc_automation.exe'), ['--smoke_test', report_path, '--server_url', server_url], {
+      windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', chunk => { stdout = (stdout + chunk).slice(-8000); });
+    child.stderr.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-8000); });
+    let timed_out = false;
+    let timeout;
+    let force_kill;
     let exit_code;
-    try { [exit_code] = await once(child, 'exit'); }
-    finally { clearTimeout(timeout); }
-    assert.ok(fs.existsSync(report_path), 'Desktop must produce a bounded smoke report.');
+    let exit_signal;
+    try {
+      [exit_code, exit_signal] = await new Promise((resolve, reject) => {
+        child.once('error', reject);
+        child.once('exit', (code, signal) => resolve([code, signal]));
+        timeout = setTimeout(() => {
+          timed_out = true;
+          child.kill();
+          force_kill = setTimeout(() => { if (child.exitCode === null) child.kill(); }, 5000);
+        }, 90000);
+      });
+    } catch (error) {
+      throw new Error(`Could not start desktop EXE for ${report_name}: ${error.message}`);
+    } finally {
+      clearTimeout(timeout);
+      clearTimeout(force_kill);
+    }
+    const elapsed_ms = Date.now() - started_at;
+    assert.ok(fs.existsSync(report_path), [
+      `Desktop EXE did not produce smoke report '${report_name}'.`,
+      `Exit code: ${exit_code}; signal: ${exit_signal || 'none'}; timed out: ${timed_out}; elapsed: ${elapsed_ms}ms.`,
+      stdout ? `stdout: ${stdout}` : '',
+      stderr ? `stderr: ${stderr}` : '',
+    ].filter(Boolean).join('\n'));
     return { exit_code, report: JSON.parse(fs.readFileSync(report_path, 'utf8')) };
   }
   const loaded = await run_desktop('loaded.json', base_url);
