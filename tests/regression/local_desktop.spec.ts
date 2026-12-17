@@ -505,6 +505,11 @@ test('selects a standalone process for multiple tests and requests only its requ
 });
 
 test('workbook home edits validated snapshots and keeps the application shell within the window', async ({ page, local_service }, info) => {
+  await page.route('**/workbooks/*/edit', async route => {
+    const response = await route.fetch();
+    await new Promise(resolve => setTimeout(resolve, 500));
+    await route.fulfill({ response });
+  });
   await page.goto(local_service.url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('#excel_setup')).toBeVisible();
@@ -515,6 +520,10 @@ test('workbook home edits validated snapshots and keeps the application shell wi
   await customer_po.fill('REVISED_PO');
   await expect(page.locator('#save_edits')).toBeEnabled();
   await page.locator('#save_edits').click();
+  // Disabled also means saving is in progress; reload only after acknowledgement
+  // and the editor/preview refresh have finished.
+  await expect(page.locator('#editor_status')).toContainText('review and approve before running');
+  await expect(page.locator('#choose_workbook')).toBeEnabled();
   await expect(page.locator('#save_edits')).toBeDisabled();
   await page.reload(); await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   await expect(customer_po).toHaveValue('REVISED_PO');
