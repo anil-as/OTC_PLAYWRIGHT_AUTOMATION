@@ -35,9 +35,10 @@ export class ConfirmLoadPage {
   }
 
   private load_filter() {
-    // Work with Loads can render a same-named grid QBE beside the header filter.
-    // Use the header explicitly so grid rendering cannot change locator identity.
-    return this.form.form_field('Load Number');
+    // P4960's saved query may omit the header filter entirely. The grid QBE
+    // remains available and must be distinguished from any same-named header.
+    return this.form.frame.getByRole('textbox', { name: 'Load Number', exact: true })
+      .and(this.form.frame.locator('input[name^="qbe"]'));
   }
 
   /** Recognize Work with Loads by its query controls and absence of a confirmation OK. */
