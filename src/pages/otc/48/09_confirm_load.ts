@@ -35,8 +35,9 @@ export class ConfirmLoadPage {
   }
 
   private load_filter() {
-    // As in load approval, the recorded inquiry exposes a single header/QBE control.
-    return this.form.frame.getByRole('textbox', { name: 'Load Number', exact: true });
+    // Work with Loads can render a same-named grid QBE beside the header filter.
+    // Use the header explicitly so grid rendering cannot change locator identity.
+    return this.form.form_field('Load Number');
   }
 
   /** Recognize Work with Loads by its query controls and absence of a confirmation OK. */

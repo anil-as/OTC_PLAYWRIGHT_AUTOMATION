@@ -28,7 +28,8 @@ for (const scenario of ['flow', 'warnings', 'delayed', 'save-error', 'selection-
         function inquiry() {
           document.body.innerHTML = '<div id="formHeading">Work With Loads</div>' +
             '<select id="AQFormQueryList"><option value="SAVED">Saved package query</option><option value="(new)">(new)</option></select>' +
-            '<label>Load Number<input id="filter" name="qbe0_77.4"></label>' +
+            '<label>Load Number<input id="filter" name="0_32"></label>' +
+            '<label>Load Number<input id="qbe_filter" name="qbe0_77.4" value="untouched"></label>' +
             '<button id="find" aria-label="Find (Ctrl+Alt+I)">Find</button>' +
             '<button id="row" aria-label="Row (Ctrl+Alt+R)">Row</button>' +
             '<button id="close" aria-label="Close (Ctrl+Alt+L)">Close</button>' +
@@ -42,6 +43,7 @@ for (const scenario of ['flow', 'warnings', 'delayed', 'save-error', 'selection-
             if (${scenario === 'inquiry-invalid-version'}) invalid_version();
           };
           async function find(action) {
+            if (document.getElementById('qbe_filter').value !== 'untouched') throw new Error('Confirmation must use the header filter, not the QBE');
             window.finds.push({ action, load: document.getElementById('filter').value, query: document.getElementById('AQFormQueryList').value });
             await post();
             document.getElementById('records').innerHTML = window.done ? '' :
