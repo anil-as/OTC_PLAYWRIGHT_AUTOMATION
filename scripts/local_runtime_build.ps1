@@ -17,6 +17,15 @@ if (!(Test-Path -LiteralPath $license_path)) {
 }
 & npm.cmd run api_build
 if ($LASTEXITCODE -ne 0) { throw 'API build failed.' }
+# Remove stale code/dependencies only inside the verified release directory.
+$release_root = [System.IO.Path]::GetFullPath((Join-Path $project_root 'release')) + [System.IO.Path]::DirectorySeparatorChar
+$package_root = [System.IO.Path]::GetFullPath($output_directory)
+if (!$package_root.StartsWith($release_root, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Runtime output must be inside the project release directory.' }
+foreach ($name in @('src','dist','node_modules','tests','scripts')) {
+    $stale_path = [System.IO.Path]::GetFullPath((Join-Path $package_root $name))
+    if (!$stale_path.StartsWith($package_root + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe package cleanup path.' }
+    if (Test-Path -LiteralPath $stale_path) { Remove-Item -LiteralPath $stale_path -Recurse -Force }
+}
 # Build from an allowlist; source credentials, real workbooks and runtime data never enter the package.
 $files = @('dist/api/app.js','dist/api/server.js','dist/api/store.js','dist/api/jobs.js','dist/api/local_execution.js','dist/api/credential_vault.js','dist/api/workbooks.js','dist/api/workbook_screen.js','dist/utils/excel_reader.js','dist/config/otc/48.config.js','dist/workflows/otc/48/simulated_job.js','dist/workflows/otc/48/run_selection.js')
 foreach ($file in $files) {
@@ -43,7 +52,7 @@ foreach ($source_root in $source_roots) {
         Copy-Item -LiteralPath $source_file.FullName -Destination $target_path -Force
     }
 }
-foreach ($file in @('playwright.config.ts','tsconfig.json','tests/otc/48/00_otc48_full_workflow.test.ts','scripts/local_reporter.cjs')) {
+foreach ($file in @('playwright.config.ts','tsconfig.json','tests/otc/48/00_otc48_full_workflow.test.ts','scripts/local_reporter.cjs','scripts/build_manifest.cjs')) {
     $target_path = Join-Path $output_directory $file
     New-Item -ItemType Directory -Force (Split-Path $target_path -Parent) | Out-Null
     Copy-Item -LiteralPath (Join-Path $project_root $file) -Destination $target_path -Force

@@ -2,7 +2,7 @@ import { validate_runtime_inputs } from '../workflows/otc/48/run_selection';
 import { spawn } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
 import { resolve, join } from 'node:path';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { ApiStore, type JobInput, type JobRecord } from './store';
 import type { CredentialVault } from './credential_vault';
@@ -28,6 +28,10 @@ export const run_local_playwright = create_playwright_runner();
 export function create_playwright_runner(login_url?: string): LocalRunner {
  return async request => {
   const root = resolve(__dirname, '../..');
+  if (existsSync(join(root, 'build_manifest.json'))) {
+    const identity = require(join(root, 'scripts/build_manifest.cjs')).verify_manifest(root);
+    request.on_activity?.(`[Build] Version ${identity.version}; commit ${identity.commit}; local changes ${identity.dirty}. Packaged files verified.`);
+  }
   const environment = { ...process.env };
   for (const key of Object.keys(environment)) {
     if (/^JDE_|^OTC48_|^PLAYWRIGHT_|^PW_/.test(key)) delete environment[key];

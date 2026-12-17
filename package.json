@@ -7,6 +7,8 @@
     "windows_server_build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows_server_build.ps1",
     "windows_server_test": "node --test scripts/windows_server_smoke.cjs",
     "desktop_build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop_build.ps1",
+    "packaged_regression": "node scripts/packaged_regression.cjs",
+    "build_manifest_test": "node --test scripts/build_manifest_test.cjs",
     "desktop_test": "npm run api_build && node --test scripts/desktop_smoke.cjs",
     "api_build": "tsc --project tsconfig.api.json",
     "api_start": "npm run api_build && node dist/api/server.js",

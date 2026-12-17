@@ -10,6 +10,7 @@ import { ApiError, Workbooks, job_input, sample_workbook } from './workbooks';
 import { workbook_html, workbook_css, workbook_js, workbook_favicon } from './workbook_screen';
 
 export interface ApiOptions {
+  build_identity?: { version: string; commit: string; dirty: boolean };
   data_directory: string;
   token: string;
   step_delay_ms?: number;
@@ -140,7 +141,7 @@ export function create_api(options: ApiOptions) {
       return response.end(asset);
     }
     if (method === 'GET' && url.pathname === '/health') {
-      return send_json(response, 200, { status: 'ok', mode: local ? 'local' : 'simulation', live_execution: !!local, busy: local?.status().busy || false });
+      return send_json(response, 200, { status: 'ok', mode: local ? 'local' : 'simulation', live_execution: !!local, busy: local?.status().busy || false, build_identity: options.build_identity });
     }
     const supplied_token = Buffer.from(request.headers.authorization || '');
     const cookie = request.headers.cookie?.split(';').map(part => part.trim()).find(part => part.startsWith('otc_ui_session='))?.slice('otc_ui_session='.length) || '';

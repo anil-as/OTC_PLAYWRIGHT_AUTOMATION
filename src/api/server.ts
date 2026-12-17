@@ -6,6 +6,15 @@ import { create_credential_vault } from './credential_vault';
 import { run_local_playwright } from './local_execution';
 import { createInterface } from 'node:readline';
 
+// Verify before opening a service or accepting credentials. Installed code is immutable.
+let build_identity: { version: string; commit: string; dirty: boolean } | undefined;
+if (process.env.OTC48_DESKTOP_MODE === '1') {
+  const package_root = resolve(__dirname, '../..');
+  const identity = require(join(package_root, 'scripts/build_manifest.cjs')).verify_manifest(package_root);
+  build_identity = { version: identity.version, commit: identity.commit, dirty: identity.dirty };
+  console.info(`Desktop build ${identity.version}; commit ${identity.commit}; local changes ${identity.dirty}.`);
+}
+
 const data_directory = resolve(process.env.OTC48_API_DATA_DIRECTORY || 'api_data');
 mkdirSync(data_directory, { recursive: true, mode: 0o700 });
 const token_path = join(data_directory, 'api_token');
@@ -15,7 +24,7 @@ if (!process.env.OTC48_API_TOKEN && !existsSync(token_path)) {
 const token = process.env.OTC48_API_TOKEN || readFileSync(token_path, 'utf8').trim();
 const port = Number(process.env.OTC48_API_PORT || '4310');
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('OTC48_API_PORT must be an integer between 0 and 65535.');
-const api = create_api({ data_directory, token, local_runner: process.env.OTC48_DESKTOP_MODE === '1' ? run_local_playwright : undefined, credential_vault: process.env.OTC48_DESKTOP_MODE === '1' ? create_credential_vault(data_directory) : undefined });
+const api = create_api({ data_directory, token, build_identity, local_runner: process.env.OTC48_DESKTOP_MODE === '1' ? run_local_playwright : undefined, credential_vault: process.env.OTC48_DESKTOP_MODE === '1' ? create_credential_vault(data_directory) : undefined });
 api.server.once('error', async error => {
   console.error('Local API could not start:', error.message);
   await api.close();

@@ -34,6 +34,8 @@ Copy-Item -LiteralPath (Join-Path $sdk_directory 'LICENSE.txt') -Destination (Jo
 Copy-Item -LiteralPath (Join-Path $sdk_directory 'NOTICE.txt') -Destination (Join-Path $output_directory 'web_view_notice.txt') -Force
 & (Join-Path $PSScriptRoot 'local_runtime_build.ps1') -output_directory $output_directory
 Copy-Item -LiteralPath (Join-Path $project_root 'desktop/quick_start.txt') -Destination $output_directory -Force
+& node (Join-Path $PSScriptRoot 'build_manifest.cjs') create $project_root $output_directory
+if ($LASTEXITCODE -ne 0) { throw 'Package/source identity verification failed.' }
 $archive_path = Join-Path $project_root 'release/otc_automation.zip'
 if (!$skip_archive) { Compress-Archive -CompressionLevel Fastest -Path (Join-Path $output_directory '*') -DestinationPath $archive_path -Force }
 $total_bytes = (Get-ChildItem -LiteralPath $output_directory -File -Recurse | Measure-Object Length -Sum).Sum

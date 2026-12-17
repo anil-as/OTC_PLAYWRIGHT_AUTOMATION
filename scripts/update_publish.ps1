@@ -5,16 +5,26 @@ $bucket = 'otc-server-releases-anil-2026'
 $region = 'ap-southeast-2'
 $release_root = "https://$bucket.s3.$region.amazonaws.com/updates/"
 $installer = Join-Path $project_root 'release/otc_setup.exe'
-$manifest = Get-Content -LiteralPath (Join-Path $project_root '.desktop_cache/setup/setup_manifest.json') -Raw | ConvertFrom-Json
-$version = $manifest.version
-if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version.' }
 if (!$bootstrap) {
     if ($ci_run_id -notmatch '^\d+$') { throw 'Supply -ci_run_id with the successful GitHub Actions run. -bootstrap is only for the initial locally tested release.' }
     $run = gh api "repos/anil-as/OTC_PLAYWRIGHT_AUTOMATION/actions/runs/$ci_run_id" | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or $run.path -ne '.github/workflows/playwright.yml' -or $run.conclusion -ne 'success' -or $run.head_sha -ne (git rev-parse HEAD)) { throw 'CI must pass for the current commit.' }
-    $changed = git diff --name-only HEAD -- desktop scripts src .github package.json package-lock.json playwright.config.ts
+    $changed = git status --porcelain --untracked-files=all -- desktop scripts src .github package.json package-lock.json playwright.config.ts tsconfig.json tsconfig.api.json tests/regression tests/otc/48/00_otc48_full_workflow.test.ts
     if ($changed) { throw 'Commit the release code and pass CI before publishing.' }
+    # Publish exactly the CI-tested bytes, never an independently rebuilt local EXE.
+    $ci_directory = Join-Path $project_root ('.desktop_cache/ci_release/' + $ci_run_id + '_' + [guid]::NewGuid().ToString('N'))
+    & gh run download $ci_run_id --repo anil-as/OTC_PLAYWRIGHT_AUTOMATION --name otc_automation_setup_unsigned_x64 --dir $ci_directory
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot download the tested CI installer; nothing was published.' }
+    $installer = Join-Path $ci_directory 'otc_setup.exe'
+    $release_manifest_path = Join-Path $ci_directory 'release_manifest.json'
+} else {
+    $release_manifest_path = Join-Path $project_root 'release/release_manifest.json'
 }
+$manifest = Get-Content -LiteralPath $release_manifest_path -Raw | ConvertFrom-Json
+$version = $manifest.version
+if ($manifest.schema -ne 1 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release identity.' }
+if (!$bootstrap -and ($manifest.dirty -or $manifest.commit -ne $run.head_sha)) { throw 'Installer must be built from the clean CI commit.' }
+if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.installer_sha256 -or (Get-Item -LiteralPath $installer).Length -ne $manifest.installer_length) { throw 'CI installer hash/length mismatch; nothing was published.' }
 $identity = aws sts get-caller-identity --profile $profile --region $region --output json | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $identity.Account -ne '714000190439') { throw 'Sign in to the intended AWS account first.' }
 $key = "updates/releases/$version/otc_setup.exe"
@@ -29,7 +39,7 @@ if ($object_exit -eq 0) {
     aws s3 cp $installer "s3://$bucket/$key" --profile $profile --region $region --content-type application/octet-stream --cache-control 'public,max-age=31536000,immutable' --metadata "sha256=$sha256" --only-show-errors
     if ($LASTEXITCODE -ne 0) { throw 'Installer upload failed. Latest release was not changed.' }
 } else { throw 'Could not inspect the existing release; nothing was published.' }
-$payload = @{ version=$version; url="$release_root" + "releases/$version/otc_setup.exe"; sha256=$sha256; length=(Get-Item -LiteralPath $installer).Length; notes='Live run activity log and AWS update support.' } | ConvertTo-Json -Compress
+$payload = @{ version=$version; url="$release_root" + "releases/$version/otc_setup.exe"; sha256=$sha256; length=(Get-Item -LiteralPath $installer).Length; commit=$manifest.commit; notes='Verified desktop release from tested CI build.' } | ConvertTo-Json -Compress
 $bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
 $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
 $rsa.PersistKeyInCsp = $false

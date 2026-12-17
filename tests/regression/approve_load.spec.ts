@@ -22,7 +22,8 @@ test('tenders, accepts and submits approval once for the returned load in the sa
       async function post() { await fetch('/jde/E1VirtualClient.mafService', { method: 'POST' }); }
       function inquiry() {
         document.body.innerHTML = '<div id="formHeading">Work with Loads</div>' +
-          '<label>Load Number<input id="filter"></label>' +
+          '<label>Load Number<input id="header_filter" name="0_32" value="untouched"></label>' +
+          '<label>Load Number<input id="filter" name="qbe0_1.5"></label>' +
           '<table><tr id="hdrRow0_1"><td class="JSGridHeaderCell">Load<br>Number</td></tr></table>' +
           '<input type="checkbox" id="selectAll0_1" aria-label="Select all fetched records">' +
           '<div id="records"></div><a href="#" id="row">Row</a>' +
@@ -35,6 +36,7 @@ test('tenders, accepts and submits approval once for the returned load in the sa
         filter.value = window.current_load;
         filter.onkeydown = async event => {
           if (event.key !== 'Enter') return;
+          if (document.getElementById('header_filter').value !== 'untouched') throw new Error('Approval must filter the grid QBE');
           window.current_load = filter.value;
           window.queries.push(filter.value);
           await post();

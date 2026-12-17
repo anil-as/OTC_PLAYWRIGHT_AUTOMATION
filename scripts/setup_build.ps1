@@ -6,6 +6,8 @@ if (!$skip_desktop_build) {
     & (Join-Path $PSScriptRoot 'desktop_build.ps1') -skip_archive
 }
 $application_directory = Join-Path $project_root 'release/desktop_app'
+& node (Join-Path $PSScriptRoot 'build_manifest.cjs') verify $application_directory
+if ($LASTEXITCODE -ne 0) { throw 'Cannot embed an inconsistent desktop package.' }
 $cache_directory = Join-Path $project_root '.desktop_cache/setup'
 $download_directory = Join-Path $cache_directory 'downloads'
 New-Item -ItemType Directory -Force $cache_directory, $download_directory | Out-Null
@@ -66,4 +68,6 @@ $icon_path = Join-Path $project_root '.desktop_cache/otc_48.ico'
 if (!(Test-Path -LiteralPath $icon_path)) { & (Join-Path $PSScriptRoot 'desktop_icon_build.ps1') -output_path $icon_path }
 & $compiler_path /nologo /target:winexe /platform:x64 /optimize+ "/out:$output_path" "/win32manifest:$(Join-Path $project_root 'desktop/app.manifest')" "/win32icon:$icon_path" /reference:System.dll /reference:System.Core.dll /reference:Microsoft.CSharp.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "/resource:$payload_path,application_payload" "/resource:$manifest_path,setup_manifest" (Join-Path $project_root 'desktop/setup_engine.cs') (Join-Path $project_root 'desktop/setup_app.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Setup compilation failed.' }
+$build_identity = Get-Content -LiteralPath (Join-Path $application_directory 'build_manifest.json') -Raw | ConvertFrom-Json
+@{ schema = 1; version = $manifest.version; commit = $build_identity.commit; dirty = $build_identity.dirty; installer_sha256 = (Get-FileHash -LiteralPath $output_path -Algorithm SHA256).Hash.ToLowerInvariant(); installer_length = (Get-Item -LiteralPath $output_path).Length } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $project_root 'release/release_manifest.json') -Encoding UTF8
 Write-Output ('Setup ready: {0} ({1:N2} MB). Dependencies download during installation.' -f $output_path, ((Get-Item -LiteralPath $output_path).Length / 1MB))

@@ -40,8 +40,9 @@ export class ApproveLoadPage {
   }
 
   private load_filter() {
-    // The recorded inquiry exposes one Load Number textbox, including QBE inputs.
-    return this.form.frame.getByRole('textbox', { name: 'Load Number', exact: true });
+    // Work with Loads can expose a same-named header depending on the query layout.
+    return this.form.frame.getByRole('textbox', { name: 'Load Number', exact: true })
+      .and(this.form.frame.locator('input[name^="qbe"]'));
   }
 
   async open(load_number: string) {

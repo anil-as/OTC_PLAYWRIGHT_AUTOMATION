@@ -19,7 +19,7 @@ jobs:
   desktop_app:
     name: Build and smoke tests
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,11 +33,23 @@ jobs:
       - run: node --test scripts/local_reporter_test.cjs
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/update_test.ps1
       - run: npm run setup_build
+      - name: Build integrity safeguards
+        run: npm run build_manifest_test
+      - name: All simulated regressions against packaged code and Chromium
+        run: npm run packaged_regression
       - run: npm run desktop_test
       - run: npm run setup_test
       - uses: actions/upload-artifact@v4
         with:
           name: otc_automation_setup_unsigned_x64
-          path: release/otc_setup.exe
+          path: |
+            release/otc_setup.exe
+            release/release_manifest.json
           retention-days: 7
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: packaged_regression_failure_${{ github.sha }}
+          path: release/desktop_app/test_results/regression/
+          retention-days: 3

@@ -36,6 +36,9 @@ test('small setup excludes Node and Chromium and installs the real payload from 
   const directory = fixture();
   const installed = await run_engine(directory, manifest, path.join(cache,'application_payload.zip'), path.join(cache,'downloads'));
   assert.equal(installed.success, true, installed.error);
+  const installed_identity = require('./build_manifest.cjs').verify_manifest(installed.directory);
+  const built_identity = JSON.parse(fs.readFileSync('release/desktop_app/build_manifest.json', 'utf8'));
+  assert.deepEqual(installed_identity, built_identity, 'Installed code must preserve the exact tested package identity.');
   for (const file of ['otc_automation.exe','credential_vault.exe','runtime/node.exe','Microsoft.Web.WebView2.Core.dll',manifest.components.find(component => component.name.startsWith('chromium-')).target + '/chrome-win64/chrome.exe']) {
     assert.ok(fs.existsSync(path.join(installed.directory,file)), `Missing installed file: ${file}`);
   }
@@ -58,6 +61,13 @@ test('small setup excludes Node and Chromium and installs the real payload from 
   finally { clearTimeout(timeout); }
   const repeated = await run_engine(directory, manifest, path.join(cache,'application_payload.zip'), path.join(directory,'empty_cache'));
   assert.equal(repeated.directory, installed.directory, 'Rerunning setup reuses the completed installation.');
+  fs.appendFileSync(path.join(installed.directory, 'src/pages/otc/48/09_confirm_load.ts'), '\n// tampered test fixture\n');
+  const blocked_data = path.join(directory, 'blocked_data');
+  assert.throws(() => execFileSync(path.join(installed.directory, 'runtime/node.exe'), ['dist/api/server.js'], {
+    cwd: installed.directory, windowsHide: true, timeout: 15000, stdio: 'pipe',
+    env: { ...process.env, OTC48_DESKTOP_MODE: '1', OTC48_API_DATA_DIRECTORY: blocked_data },
+  }), error => /Package integrity mismatch/.test(String(error.stderr)), 'Modified installed code must stop before accepting credentials.');
+  assert.equal(fs.existsSync(blocked_data), false);
 });
 
 test('installer rejects corrupt components, unsafe archives and cancelled staging without activation', { timeout: 120000 }, async () => {

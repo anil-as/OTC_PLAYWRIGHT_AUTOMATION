@@ -5,6 +5,12 @@ const { once } = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
 const { create_api } = require('../dist/api/app.js');
+const { verify_manifest } = require('./build_manifest.cjs');
+
+test('packaged application files match their build manifest', () => {
+  const identity = verify_manifest(path.resolve('release/desktop_app'));
+  assert.match(identity.commit, /^[a-f0-9]{40}$/);
+});
 
 test('Windows EXE loads the workbook UI through real WebView2 and explains unavailable service', { timeout: 90000 }, async t => {
   assert.equal(process.platform, 'win32', 'Desktop smoke tests require Windows.');
