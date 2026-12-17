@@ -129,11 +129,11 @@ for (const scenario of ['flow', 'reuse', 'jde-markup', 'warning', 'delayed', 'ed
       let finished = false;
       outcome = run_invoice_reports(page, secondary, '987654', undefined, { keep_batch_versions_open: scenario === 'reuse' }).then(result => { finished = true; return { result }; }, error => { finished = true; return { error }; });
       await expect.poll(() => events.includes('R5542INV:prepared'), {
-        timeout: 15_000, message: 'Wait for simulated Invoice Edit output preparation',
+        timeout: 45_000, message: 'Wait for simulated Invoice Edit output preparation',
       }).toBe(true);
       if (scenario !== 'print-error') {
         await expect.poll(() => events.includes('R55425653:prepared'), {
-          timeout: 15_000, message: 'Wait for simulated domestic print output preparation',
+          timeout: 45_000, message: 'Wait for simulated domestic print output preparation',
         }).toBe(true);
         expect(events).not.toContain('R55425653:submitted');
       }

@@ -52,7 +52,10 @@ try {
     foreach ($file in (Get-ChildItem -LiteralPath $application_directory -File -Recurse)) {
         $relative = $file.FullName.Substring($application_directory.Length + 1).Replace('\', '/')
         if ($relative -match '^(runtime|browser_runtime)/') { continue }
-        if ($relative -match '(^|/)(\.env[^/]*|api_data|test_results|original_recordings)(/|$)|\.xlsx$') { throw 'Private input found in setup payload.' }
+        # Regression traces and screenshots live beside the built package for CI artifacts,
+        # but are never part of the customer installer.
+        if ($relative -match '^test_results(/|$)') { continue }
+        if ($relative -match '(^|/)(\.env[^/]*|api_data|original_recordings)(/|$)|\.xlsx$') { throw "Private input found in setup payload: $relative" }
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $relative, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
     }
 } finally { $archive.Dispose() }

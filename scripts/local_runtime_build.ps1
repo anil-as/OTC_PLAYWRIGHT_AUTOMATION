@@ -17,6 +17,19 @@ if (!(Test-Path -LiteralPath $license_path)) {
 }
 & npm.cmd run api_build
 if ($LASTEXITCODE -ne 0) { throw 'API build failed.' }
+# Do not replace the packaged test files while their bundled runner is active.
+$lock_path = Join-Path $project_root '.desktop_cache/package_operation.lock'
+if (Test-Path -LiteralPath $lock_path) {
+    $active_pid = 0
+    [int]::TryParse((Get-Content -LiteralPath $lock_path -Raw).Trim(), [ref]$active_pid) | Out-Null
+    $active_process = if ($active_pid -gt 0) { Get-Process -Id $active_pid -ErrorAction SilentlyContinue }
+    if ($active_process) { throw "Packaged regression tests are still running (PID $active_pid). Wait for them to finish before rebuilding." }
+    Remove-Item -LiteralPath $lock_path -Force
+}
+$lock_stream = [System.IO.File]::Open($lock_path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read)
+$lock_bytes = [System.Text.Encoding]::UTF8.GetBytes([string]$PID)
+$lock_stream.Write($lock_bytes, 0, $lock_bytes.Length)
+$lock_stream.Dispose()
 # Remove stale code/dependencies only inside the verified release directory.
 $release_root = [System.IO.Path]::GetFullPath((Join-Path $project_root 'release')) + [System.IO.Path]::DirectorySeparatorChar
 $package_root = [System.IO.Path]::GetFullPath($output_directory)
@@ -73,3 +86,4 @@ New-Item -ItemType Directory -Force (Join-Path $output_directory 'browser_runtim
 Get-ChildItem -LiteralPath $browser_cache -Directory | Where-Object { $_.Name -ne '.links' } | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $output_directory 'browser_runtime') -Recurse -Force
 }
+Remove-Item -LiteralPath $lock_path -Force

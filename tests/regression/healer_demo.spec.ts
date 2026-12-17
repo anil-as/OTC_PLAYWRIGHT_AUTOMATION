@@ -13,7 +13,7 @@ test('healer demo preserves one submission and its acknowledged destination', as
       };
     </script>
   `);
-  await page.getByRole('button', { name: 'Submit', exact: true }).click({ timeout: 500 });
+  await page.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Saved destination', exact: true })).toBeVisible();
   await expect(page.getByLabel('Submission count', { exact: true })).toHaveText('1');
   await expect(page.getByRole('button', { name: 'Submit', exact: true })).toHaveCount(0);

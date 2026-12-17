@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const release_inputs = ['desktop', 'scripts', 'src', '.github', 'package.json', 'package-lock.json', 'playwright.config.ts', 'tsconfig.json', 'tsconfig.api.json', 'tests/regression', 'tests/otc/48/00_otc48_full_workflow.test.ts'];
-const excluded = name => name === 'build_manifest.json' || name === 'install_complete' || name === 'web_view_setup.exe' || /^(browser_runtime|test_results|tests\/regression)\//.test(name);
+const excluded = name => name === 'build_manifest.json' || name === 'install_complete' || name === 'web_view_setup.exe' || /^(browser_runtime|test_results|test-results|playwright-report|blob-report|tests\/regression)(\/|$)/.test(name);
 function files(root, relative = '') {
   return fs.readdirSync(path.join(root, relative), { withFileTypes: true }).flatMap(entry => {
     const name = [relative, entry.name].filter(Boolean).join('/');
