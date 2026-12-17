@@ -150,7 +150,9 @@ export class JdeForm {
     return rows;
   }
 
-  /** Activate the record itself before checking its row selector. */
+  /** Select an inquiry record and require its checkbox to survive a delayed grid refresh.
+   * Only the idempotent row selection may be restored; no business submission is replayed.
+   */
   async select_row(row: Locator, cell_value: string) {
     await expect(row, `Wait for one record containing ${cell_value}`).toHaveCount(1, { timeout: 60_000 });
     const escaped = cell_value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -161,8 +163,24 @@ export class JdeForm {
     const checkbox = row.getByRole('checkbox');
     await expect(checkbox, 'Find one checkbox in the selected record').toHaveCount(1);
     await expect(checkbox).toBeEnabled({ timeout: 15_000 });
-    await this.act(() => checkbox.check({ timeout: 15_000 }));
-    await expect(checkbox).toBeChecked({ timeout: 15_000 });
+    let selection_attempts = 0;
+    let checked_since = 0;
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+      await this.wait_for_idle();
+      await new JdeMessageProcessor(this).abort_on_errors('select inquiry record');
+      await expect(row).toHaveCount(1);
+      if (await checkbox.isChecked()) {
+        checked_since ||= Date.now();
+        if (Date.now() - checked_since >= 500) return;
+      } else {
+        checked_since = 0;
+        if (++selection_attempts > 3) throw new Error(`Inquiry record ${cell_value} did not retain its selection after three attempts; no submission was made.`);
+        await this.act(() => checkbox.check({ timeout: 15_000 }));
+      }
+      await this.page.waitForTimeout(100);
+    }
+    throw new Error(`Inquiry record ${cell_value} selection did not settle; no submission was made.`);
   }
 
   /** Locate an exact header textbox while excluding same-named QBE filters. */

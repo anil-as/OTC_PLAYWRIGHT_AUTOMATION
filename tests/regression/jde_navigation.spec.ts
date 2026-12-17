@@ -75,3 +75,20 @@ for (const scenario of ['after-submit', 'before-submit', 'repeated-navigation', 
     else expect(interruptions).toBe(maximum);
   });
 }
+
+for (const persistent of [false, true]) {
+  test(`inquiry selection survives grid refresh without submitting: persistent=${persistent}`, async ({ page }) => {
+    await page.setContent('<iframe name="e1menuAppIframe"></iframe>');
+    const target = page.frames().find(frame => frame.name() === 'e1menuAppIframe')!;
+    await target.setContent(`<div id="jdeINYFE"></div><table><tbody><tr><td>SCH0001</td><td><input type="checkbox"></td></tr></tbody></table><button onclick="window.submissions++">Submit</button>
+      <script>window.submissions=0;window.selections=0;document.querySelector('input').onchange=function(){
+        window.selections++;if(${persistent} || window.selections===1) setTimeout(()=>{this.checked=false},100);
+      };</script>`);
+    const form = new JdeForm(page);
+    const selection = form.select_row(form.rows_matching_cells(['SCH0001']), 'SCH0001');
+    if (persistent) await expect(selection).rejects.toThrow('did not retain its selection');
+    else { await selection; await expect(target.getByRole('checkbox')).toBeChecked(); }
+    expect(await target.evaluate(() => (window as any).submissions)).toBe(0);
+    expect(await target.evaluate(() => (window as any).selections)).toBe(persistent ? 3 : 2);
+  });
+}

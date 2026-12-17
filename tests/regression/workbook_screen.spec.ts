@@ -24,7 +24,7 @@ const test = base.extend<{ workbook_service: string }>({
 test('downloads fresh sample workbooks repeatedly and opens the native chooser to select one', async ({ page, workbook_service }, test_info) => {
   await page.addInitScript(() => Object.defineProperty(window, 'showSaveFilePicker', { value: undefined }));
   await page.goto(workbook_service);
-  await expect(page.getByRole('heading', { name: 'Start with your Excel workbook.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Workbook', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Preview selection' })).toBeDisabled();
   const files: string[] = [];
   for (let index = 0; index < 2; index++) {
