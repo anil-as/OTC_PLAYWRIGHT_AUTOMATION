@@ -465,12 +465,21 @@ test('saved sign-in restores automatically and a failed background check offers 
 
 
 test('selects a standalone process for multiple tests and requests only its required inputs in a dialog', async ({page,local_service}, info) => {
+  // Exercise slow authentication: hidden file inputs do not wait for the visible
+  // chooser's enabled state, so the test must await the sign-in result explicitly.
+  await page.route('**/local/login', async route => {
+    const response = await route.fetch();
+    await new Promise(resolve => setTimeout(resolve, 500));
+    await route.fulfill({ response });
+  });
   await page.goto(local_service.url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   await page.locator('#profile_menu summary').click(); await page.locator('#open_credentials').click();
   await page.locator('#jde_user').fill('fixture_user');
   await page.locator('#jde_password').fill('fixture_password');
   await page.locator('#sign_in_button').click();
+  await expect(page.locator('#excel_setup')).toBeVisible();
+  await expect(page.locator('#choose_workbook')).toBeEnabled();
   await page.getByLabel('Excel workbook',{exact:true}).setInputFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:approved_workbook()});
   await page.locator('#review_to_run').click();
   await page.locator('#selection').fill('1,3');
