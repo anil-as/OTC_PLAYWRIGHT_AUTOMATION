@@ -191,7 +191,7 @@ test('saved sign-in and Change JDE credentials use the same setup screen after i
   await expect(page.locator('#excel_setup')).toBeHidden();
   await expect(page.locator('#selection')).toHaveValue('2');
   await expect(page.locator('#confirm_live')).not.toBeChecked();
-  await page.getByRole('button',{name:'Excel setup',exact:true}).click();
+  await page.getByRole('button',{name:'2 · Excel setup',exact:true}).click();
   await expect(page.locator('#run_panel')).toBeHidden();
   await expect(page.locator('#excel_setup')).toBeVisible();
   await page.screenshot({path:'test_results/excel_setup_screen.png',fullPage:true});

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { SalesOrderEntryPage } from '../../src/pages/otc/48/02_sales_order_entry';
 
-for (const destination of ['template', 'template-warning', 'template-warning-jde-title', 'direct'] as const) {
+for (const destination of ['template', 'template-warning', 'template-warning-jde-title', 'template-warning-delayed', 'direct'] as const) {
   test(`sales header recognizes its visible destination without resubmitting: ${destination}`, async ({ page }) => {
     await page.route('http://jde.test/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<html></html>' }));
     await page.goto('http://jde.test/');
@@ -24,6 +24,9 @@ for (const destination of ['template', 'template-warning', 'template-warning-jde
             return;
           }
           if (${destination === 'direct'}) { detail(); return; }
+          // An acknowledged warning can remain visible after the POST response,
+          // with no spinner, until JDE renders the template destination.
+          if (${destination === 'template-warning-delayed'}) await new Promise(resolve => setTimeout(resolve, 1200));
           // Cached hidden headings must not invalidate the visible destination.
           document.body.innerHTML = '<div id="formHeading" role="heading" hidden>Cached Sales Header</div>' +
             '<div id="${destination === 'template-warning-jde-title' ? 'jdeFormTitle' : 'formHeading'}" ${destination === 'template-warning-jde-title' ? '' : 'role="heading"'}>&nbsp;Work&nbsp;With&nbsp;Available&nbsp;Order&nbsp;Templates</div>';
