@@ -230,11 +230,16 @@ export function create_api(options: ApiOptions) {
       const workbook = workbooks.upload(await read_body(request, 5 * 1024 * 1024), name);
       return send_json(response, 201, { workbook });
     }
-    const workbook_route = /^\/workbooks\/([0-9a-f-]{36})(\/preview)?$/.exec(url.pathname);
+    const workbook_route = /^\/workbooks\/([0-9a-f-]{36})(\/preview|\/sheets|\/edit)?$/.exec(url.pathname);
     if (workbook_route) {
       const workbook = store.get_workbook(workbook_route[1]);
       if (!workbook) throw new ApiError(404, 'not_found', 'Workbook not found.');
       if (method === 'GET' && !workbook_route[2]) return send_json(response, 200, { workbook });
+      if (method === 'GET' && workbook_route[2] === '/sheets') return send_json(response, 200, workbooks.sheets(workbook.id));
+      if (method === 'POST' && workbook_route[2] === '/edit') {
+        if (local?.status().busy) throw new ApiError(409, 'busy', 'Wait for the current operation to finish before editing.');
+        return send_json(response, 201, { workbook: workbooks.edit(workbook.id, await read_json(request, 512 * 1024)) });
+      }
       if (method === 'POST' && workbook_route[2]) {
         const input = job_input(await read_json(request), workbook.id);
         return send_json(response, 200, { mode: 'simulation', input, cases: workbooks.preview(input) });

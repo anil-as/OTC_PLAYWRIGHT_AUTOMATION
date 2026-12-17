@@ -97,6 +97,47 @@ export class Workbooks {
     return this.read(input);
   }
 
+  /** Read an owned snapshot for the in-app editor; never accept a browser-supplied filesystem path. */
+  sheets(id: string) {
+    if (!this.store.get_workbook(id)) throw new ApiError(404, 'not_found', 'Workbook not found.');
+    const book = XLSX.readFile(this.file_path(id));
+    return { sheets: book.SheetNames.map(name => {
+      const sheet = book.Sheets[name];
+      const range = XLSX.utils.decode_range(sheet['!ref'] || 'A1');
+      if (range.e.r >= 5000 || range.e.c >= 100) throw new ApiError(422, 'editor_limit', 'The in-app editor supports up to 5000 rows and 100 columns per sheet.');
+      const rows = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, raw: false, defval: '' });
+      return { name, rows };
+    }) };
+  }
+
+  /** Apply bounded cell edits to a new validated snapshot. Existing approvals and source files remain immutable. */
+  edit(id: string, value: unknown) {
+    const record = this.store.get_workbook(id);
+    if (!record) throw new ApiError(404, 'not_found', 'Workbook not found.');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ApiError(400, 'invalid_edit', 'Expected cell edits.');
+    const fields = value as { edits?: unknown };
+    if (Object.keys(fields).some(key => key !== 'edits') || !Array.isArray(fields.edits) || !fields.edits.length || fields.edits.length > 2000) {
+      throw new ApiError(400, 'invalid_edit', 'Save between 1 and 2000 cell edits at a time.');
+    }
+    const book = XLSX.readFile(this.file_path(id));
+    for (const edit of fields.edits) {
+      if (!edit || typeof edit !== 'object' || Array.isArray(edit) || Object.keys(edit).some(key => !['sheet', 'cell', 'value'].includes(key))
+        || typeof edit.sheet !== 'string' || !Object.hasOwn(book.Sheets, edit.sheet) || typeof edit.cell !== 'string'
+        || !/^[A-Z]{1,3}[1-9]\d{0,3}$/.test(edit.cell) || typeof edit.value !== 'string' || edit.value.length > 2000) {
+        throw new ApiError(400, 'invalid_edit', 'Invalid sheet, cell address or value.');
+      }
+      const address = XLSX.utils.decode_cell(edit.cell);
+      if (address.r >= 5000 || address.c >= 100) throw new ApiError(400, 'invalid_edit', 'Cell is outside the editor limits.');
+      const sheet = book.Sheets[edit.sheet];
+      // Treat entered text literally; never create executable spreadsheet formulas.
+      sheet[edit.cell] = { t: 's', v: edit.value };
+      const range = XLSX.utils.decode_range(sheet['!ref'] || 'A1');
+      range.e.r = Math.max(range.e.r, address.r); range.e.c = Math.max(range.e.c, address.c);
+      sheet['!ref'] = XLSX.utils.encode_range(range);
+    }
+    return this.upload(XLSX.write(book, { type: 'buffer', bookType: 'xlsx', compression: true }), record.file_name);
+  }
+
   /** Resolve only a validated immutable upload and reject the distributed fictional sample before live execution. */
   live_file_path(input: JobInput) {
     if (!this.store.get_workbook(input.workbook_id)) throw new ApiError(404, 'not_found', 'Workbook not found.');

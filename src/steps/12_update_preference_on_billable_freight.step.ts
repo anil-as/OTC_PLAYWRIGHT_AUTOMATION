@@ -3,7 +3,14 @@ import { createBdd } from 'playwright-bdd';
 import { otc48_state } from './02_sales_order_entry.step';
 import { UpdatePreferenceOnBillableFreightPage } from '../pages/otc/48/12_update_preference_on_billable_freight';
 
-const { When, Then } = createBdd();
+const { Given, When, Then } = createBdd();
+
+Given('freight allocation is acknowledged for the current order', async ({ page }) => {
+  const state = otc48_state(page);
+  expect(state.result?.order_number).toBeTruthy();
+  expect(state.allocation_result?.submission_acknowledged).toBe(true);
+  expect(state.allocation_result?.input.order_number).toBe(state.result?.order_number);
+});
 
 When('I update preference on billable freight in the secondary session', async ({ page }) => {
   const state = otc48_state(page);

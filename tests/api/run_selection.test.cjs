@@ -15,6 +15,16 @@ test('rejects incomplete later cases before any action, stale rows and unsafe fi
   assert.throws(() => validate_runtime_inputs(parse_run_selection({steps:[3],runtime_inputs:[{test_no:'1',order_number:'123'}]}),['1']), /hold code/);
 });
 test('generated sales and load numbers satisfy subsequent step dependencies', () => {
-  validate_runtime_inputs(parse_run_selection({steps:[2,3,5,6,7,8,9,10,15]}),['1','2']);
+  validate_runtime_inputs(parse_run_selection({steps:[2,3,5,6,7,8,9,10,15], runtime_inputs: ['1','2'].map(test_no => ({
+    test_no,vehicle_type:'TRUCK',mode_of_transport:'T',carrier_number:'123',trailer_id:'TRAILER',seal_number:'SEAL',ship_to:'456',
+  }))}),['1','2']);
   assert.deepEqual(parse_run_selection({}),{});
+});
+
+test('selected non-sales processes require explicit process data instead of workbook defaults', () => {
+  assert.throws(() => validate_runtime_inputs(parse_run_selection({steps:[5],runtime_inputs:[{test_no:'1',order_number:'123'}]}),['1']), /vehicle type/);
+  assert.throws(() => validate_runtime_inputs(parse_run_selection({steps:[7],runtime_inputs:[{test_no:'1',load_number:'456'}]}),['1']), /trailer ID/);
+  assert.throws(() => validate_runtime_inputs(parse_run_selection({steps:[10],runtime_inputs:[{test_no:'1',load_number:'456'}]}),['1']), /Ship To/);
+  assert.throws(() => validate_runtime_inputs(parse_run_selection({steps:[3],runtime_inputs:[{test_no:'1',order_number:'123',hold_code:'H'}]}),['1']), /branch plant/);
+  validate_runtime_inputs(parse_run_selection({steps:[5],runtime_inputs:[{test_no:'1',order_number:'123',vehicle_type:'TRUCK',mode_of_transport:'T',carrier_number:'001'}]}),['1']);
 });

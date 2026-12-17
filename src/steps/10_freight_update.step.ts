@@ -3,7 +3,13 @@ import { createBdd } from 'playwright-bdd';
 import { otc48_state, selected_report_cases } from './02_sales_order_entry.step';
 import { FreightUpdatePage } from '../pages/otc/48/10_freight_update';
 
-const { When, Then } = createBdd();
+const { Given, When, Then } = createBdd();
+
+Given('the current case has its Excel Ship To and acknowledged load', async ({ page }) => {
+  const state = otc48_state(page);
+  expect(state.data?.header.ship_to).toBeTruthy();
+  expect(state.load_build_result?.load_number).toBeTruthy();
+});
 
 When('I submit Freight Update for selected load lists grouped by Excel Ship To', async ({ page }) => {
   const inputs = selected_report_cases(page).map(entry => {

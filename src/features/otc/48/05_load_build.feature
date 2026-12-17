@@ -1,6 +1,9 @@
-@load-build
-Feature: 05 - Load Build
-  Scenario: Build a load for an existing sales order
+@load_build
+Feature: 05 - Build a load
+  Each selected case uses its own current order and Excel load inputs.
+  The standalone load command also performs approval; the full workflow separates stages 05 and 06.
+
+  Scenario: Build a load for an existing order
     Given I have a configured existing sales order for load building
     And I load and validate Load Build inputs from the selected Excel header
     And I am logged into JD Edwards

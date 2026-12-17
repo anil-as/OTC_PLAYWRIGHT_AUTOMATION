@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   simulation_checks:
-    name: TypeScript checks
+    name: TypeScript and feature checks
     timeout-minutes: 20
     runs-on: windows-latest
     steps:
@@ -28,6 +28,8 @@ jobs:
       run: npm ci
     - name: TypeScript checks
       run: npm run typecheck
+    - name: Feature syntax, tags and process adapters
+      run: npm run feature_check
   api_tests:
     name: API tests
     timeout-minutes: 20
@@ -54,8 +56,16 @@ jobs:
           name: Shared JDE helpers
         - group: sales_and_inventory
           name: Sales and inventory tests
-        - group: load_and_freight
-          name: Load and freight tests
+        - group: load_processing
+          name: Load building, approval and picking
+        - group: load_confirmation
+          name: Load confirmation safeguards
+        - group: freight_reports
+          name: Freight reports and criteria
+        - group: invoice_and_sales_reports
+          name: Invoice and sales reports
+        - group: workflow_selection
+          name: Excel selection and workflow coordination
         - group: desktop_ui
           name: Desktop UI tests
     steps:
@@ -69,7 +79,20 @@ jobs:
     - name: Install Playwright Browsers
       run: npx playwright install chromium
     - name: Simulated browser regressions (no JDE transactions)
-      run: npm run test_regression -- --workers=2 --retries=0 --project=${{ matrix.group }}
+      env:
+        PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/test_results/regression/report.json
+      run: npm run test_regression -- --workers=2 --retries=0 --project=${{ matrix.group }} --reporter=list,json
+    - name: Summarize test counts and measured duration
+      if: ${{ !cancelled() }}
+      run: |
+        if (Test-Path -LiteralPath 'test_results/regression/report.json') {
+          $report = Get-Content -LiteralPath 'test_results/regression/report.json' -Raw | ConvertFrom-Json
+          $seconds = [math]::Round($report.stats.duration / 1000, 1)
+          @(
+            '### ${{ matrix.name }}',
+            "Duration: $seconds seconds. Passed: $($report.stats.expected). Failed: $($report.stats.unexpected). Flaky: $($report.stats.flaky). Skipped: $($report.stats.skipped)."
+          ) | Out-File -LiteralPath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+        }
     - uses: actions/upload-artifact@v4
       if: failure()
       with:
@@ -78,5 +101,8 @@ jobs:
         retention-days: 3
         if-no-files-found: ignore
   desktop_app:
+    name: Desktop package
     needs: [simulation_checks, api_tests, browser_regressions]
     uses: ./.github/workflows/desktop_demo.yml
+    with:
+      api_tests_verified: true

@@ -88,8 +88,8 @@ export class LocalExecution {
     }
   }
 
-  /** Expose readiness without returning user IDs, passwords or browser session state. */
-  status() { return { authenticated: !!this.credentials, busy: !!this.task,
+  /** Expose the verified account name for the local profile, never passwords or browser session state. */
+  status() { return { authenticated: !!this.credentials, user_id: this.credentials?.user_id || '', busy: !!this.task,
     verification: { checking: this.verification_checking, verified_at: this.verified_at ?? null,
       next_check_at: this.automatic_verification && this.verified_at !== undefined ? this.verified_at + this.verification_interval_ms : null,
       interval_minutes: 30, error: this.verification_error } }; }

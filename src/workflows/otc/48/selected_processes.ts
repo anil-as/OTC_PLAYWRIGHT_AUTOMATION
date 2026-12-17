@@ -27,7 +27,7 @@ export async function run_selected_processes(page: Page, inputs: ReturnType<type
   const steps = selection.steps!;
   const cases = inputs.map(input => {
     const runtime = selection.runtime_inputs?.find(row => row.test_no === input.data.test_no);
-    return { ...input, order_number: runtime?.order_number || '', load_number: runtime?.load_number || '',
+    return { ...input, runtime, order_number: runtime?.order_number || '', load_number: runtime?.load_number || '',
       hold_codes: runtime?.hold_code ? [runtime.hold_code] : [] };
   });
   const holds = steps.includes(2) ? new HoldProcess(page) : undefined;
@@ -69,7 +69,7 @@ export async function run_selected_processes(page: Page, inputs: ReturnType<type
               const passwords = new HoldPasswordPage(await secondary_page());
               try {
                 for (const code of entry.hold_codes) {
-                  const password = await passwords.find_password(code, entry.data.header.branch_plant);
+                  const password = await passwords.find_password(code, entry.runtime!.branch_plant!);
                   await new HoldReleasePage(page).release(entry.order_number, code, password);
                 }
               } finally { await passwords.close(); }
@@ -77,14 +77,16 @@ export async function run_selected_processes(page: Page, inputs: ReturnType<type
             break;
           case 4: result = await new PrintAckPage(page).print_acknowledgment(entry.order_number); break;
           case 5: {
-            const load = await new LoadBuildPage(page).build(entry.order_number, entry.data.load_build);
+            const load = await new LoadBuildPage(page).build(entry.order_number, {
+              vehicle_type: entry.runtime!.vehicle_type!, mode_of_transport: entry.runtime!.mode_of_transport!, carrier_number: entry.runtime!.carrier_number!,
+            });
             entry.load_number = load.load_number; result = load; break;
           }
           case 6: result = await new ApproveLoadPage(page).approve(entry.load_number); break;
-          case 7: result = await new TrailerSealPage(page).add(entry.load_number, entry.trailer_seal); break;
+          case 7: result = await new TrailerSealPage(page).add(entry.load_number, { trailer_id: entry.runtime!.trailer_id!, seal_number: entry.runtime!.seal_number! }); break;
           case 8: result = await new PickConfirmPage(page).confirm(entry.order_number); break;
           case 9: result = await new ConfirmLoadPage(page).confirm(entry.load_number); break;
-          case 10: result = await new FreightUpdatePage(page).run({ ship_to: entry.data.header.ship_to, load_number: entry.load_number }); break;
+          case 10: result = await new FreightUpdatePage(page).run({ ship_to: entry.runtime!.ship_to!, load_number: entry.load_number }); break;
           case 11: {
             const input = await new FreightReportInputsPage(await secondary_page()).read(entry.order_number);
             result = await new AllocateFreightToRevenueBusinessUnitPage(page).run(input); break;

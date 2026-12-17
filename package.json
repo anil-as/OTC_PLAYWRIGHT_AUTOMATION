@@ -26,6 +26,7 @@
     "sessions": "playwright test -g @sessions",
     "sales": "playwright test -g @sales",
     "typecheck": "tsc --noEmit",
+    "feature_check": "node scripts/feature_check.cjs",
     "test_regression": "playwright test --config tests/regression/playwright.config.ts",
     "hold_password": "playwright test -g @hold_password",
     "hold_release": "playwright test -g @hold_release",

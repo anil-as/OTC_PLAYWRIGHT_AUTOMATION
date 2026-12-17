@@ -1,6 +1,29 @@
 /** Runtime identifiers belong to one Excel case; never reuse them across selected cases. */
-export interface RuntimeInput { test_no: string; order_number: string; load_number: string; hold_code: string }
+export interface RuntimeInput {
+  test_no: string; order_number: string; load_number: string; hold_code: string;
+  branch_plant?: string; vehicle_type?: string; mode_of_transport?: string; carrier_number?: string;
+  trailer_id?: string; seal_number?: string; ship_to?: string;
+}
 export interface RunSelection { steps?: number[]; runtime_inputs?: RuntimeInput[] }
+
+/** Shared UI/server requirements: only sales data is sourced from Excel in selected-process mode. */
+export const runtime_field_requirements: readonly { field: keyof RuntimeInput; label: string; steps: readonly number[]; unless?: number }[] = [
+  { field: 'order_number', label: 'order number', steps: [3,4,5,8,11,12,13,14,15], unless: 2 },
+  { field: 'load_number', label: 'load number', steps: [6,7,9,10], unless: 5 },
+  { field: 'hold_code', label: 'hold code', steps: [3], unless: 2 },
+  { field: 'branch_plant', label: 'branch plant', steps: [3], unless: 2 },
+  { field: 'vehicle_type', label: 'vehicle type', steps: [5] },
+  { field: 'mode_of_transport', label: 'mode of transport', steps: [5] },
+  { field: 'carrier_number', label: 'carrier number', steps: [5] },
+  { field: 'trailer_id', label: 'trailer ID', steps: [7] },
+  { field: 'seal_number', label: 'seal number', steps: [7] },
+  { field: 'ship_to', label: 'Ship To', steps: [10] },
+];
+
+/** Return just the inputs needed by this plan; created order/load identifiers are passed forward instead. */
+export function required_runtime_fields(steps: readonly number[]) {
+  return runtime_field_requirements.filter(rule => rule.steps.some(step => steps.includes(step)) && (rule.unless === undefined || !steps.includes(rule.unless)));
+}
 
 export const process_names = ['Sessions', 'Sales order entry', 'Release holds', 'Print acknowledgment', 'Build load',
   'Approve load', 'Trailer and seal', 'Pick confirm', 'Confirm load', 'Freight update',
@@ -16,11 +39,12 @@ export function parse_run_selection(fields: Record<string, unknown>): RunSelecti
   const rows = fields.runtime_inputs ?? [];
   if (!Array.isArray(rows) || rows.length > 200) throw new Error('Runtime inputs must be a list of test inputs.');
   const seen = new Set<string>();
+  const input_fields = ['test_no', ...runtime_field_requirements.map(rule => rule.field)];
   const runtime_inputs = rows.map(row => {
-    if (!row || typeof row !== 'object' || Array.isArray(row) || Object.keys(row).some(key => !['test_no', 'order_number', 'load_number', 'hold_code'].includes(key))) throw new Error('Invalid runtime input fields.');
-    const value = Object.fromEntries(['test_no', 'order_number', 'load_number', 'hold_code'].map(key => {
+    if (!row || typeof row !== 'object' || Array.isArray(row) || Object.keys(row).some(key => !input_fields.includes(key))) throw new Error('Invalid runtime input fields.');
+    const value = Object.fromEntries(input_fields.map(key => {
       const text = row[key] ?? '';
-      if (typeof text !== 'string' || text.length > 128) throw new Error('Runtime inputs must be short text values.');
+      if (typeof text !== 'string' || text.length > 128 || /[\x00-\x1f]/.test(text)) throw new Error('Runtime inputs must be short text values.');
       return [key, text.trim()];
     })) as unknown as RuntimeInput;
     if (!value.test_no || seen.has(value.test_no)) throw new Error('Each runtime input needs a unique test number.');
@@ -39,8 +63,6 @@ export function validate_runtime_inputs(selection: RunSelection, test_nos: strin
   if (selection.runtime_inputs?.some(row => !test_nos.includes(row.test_no))) throw new Error('Runtime input test numbers must match the previewed selection.');
   for (const test_no of test_nos) {
     const row = selection.runtime_inputs?.find(value => value.test_no === test_no);
-    if (!steps.includes(2) && steps.some(step => [3, 4, 5, 8, 11, 12, 13, 14, 15].includes(step)) && !row?.order_number) throw new Error(`Test ${test_no}: enter an existing order number.`);
-    if (!steps.includes(5) && steps.some(step => [6, 7, 9, 10].includes(step)) && !row?.load_number) throw new Error(`Test ${test_no}: enter an existing load number.`);
-    if (steps.includes(3) && !steps.includes(2) && !row?.hold_code) throw new Error(`Test ${test_no}: enter the hold code to release.`);
+    for (const rule of required_runtime_fields(steps)) if (!row?.[rule.field]) throw new Error(`Test ${test_no}: enter ${rule.label}.`);
   }
 }

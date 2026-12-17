@@ -19,7 +19,7 @@ function hold_input(page: Page) {
   return input;
 }
 
-Given('the main and secondary sessions are ready with lot stock prepared and third-session hold removal available', async ({ page }) => {
+Given('inventory preparation and isolated sessions are ready', async ({ page }) => {
   const process = new HoldProcess(page);
   otc48_state(page).holds = process;
   const state = otc48_state(page);
@@ -29,20 +29,20 @@ Given('the main and secondary sessions are ready with lot stock prepared and thi
   state.third_session = process.get_third_session();
 });
 
-Given('the main session is logged in while the secondary prepares inventory and the third handles lot holds', async ({ page }) => {
+Given('the main session is ready while inventory preparation runs in isolated sessions', async ({ page }) => {
   const state = otc48_state(page);
   state.holds = new HoldProcess(page);
   await state.holds.start(state.data || read_sales_order_test_data(), true);
   state.third_session = state.holds.get_third_session();
 });
 
-Then('the temporary third session is closed after lot preparation', async ({ page }) => {
+Then('any temporary inventory session is closed after preparation', async ({ page }) => {
   const process = holds(page);
   await process.wait_for_preparation();
   process.get_third_session().verify_closed();
 });
 
-Then('all selected Excel lots have sufficient On Hand stock before sales entry', async ({ page }) => {
+Then('prepared inventory covers the selected demand and required lot holds are cleared', async ({ page }) => {
   const state = otc48_state(page);
   await holds(page).wait_for_preparation();
   state.prepared_lots = holds(page).get_lot_preparation_results();

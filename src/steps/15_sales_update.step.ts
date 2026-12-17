@@ -3,7 +3,14 @@ import { createBdd } from 'playwright-bdd';
 import { otc48_state, selected_report_cases } from './02_sales_order_entry.step';
 import { SalesUpdatePage } from '../pages/otc/48/15_sales_update';
 
-const { When, Then } = createBdd();
+const { Given, When, Then } = createBdd();
+
+Given('domestic printing is acknowledged for the current order', async ({ page }) => {
+  const state = otc48_state(page);
+  expect(state.result?.order_number).toBeTruthy();
+  expect(state.print_invoice_domestic_result?.submission_acknowledged).toBe(true);
+  expect(state.print_invoice_domestic_result?.order_number).toBe(state.result?.order_number);
+});
 
 When('I submit Sales Update for the selected order list after domestic printing acknowledgement', async ({ page }) => {
   const state = otc48_state(page);

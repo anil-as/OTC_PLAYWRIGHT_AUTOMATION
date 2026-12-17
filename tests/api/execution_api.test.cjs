@@ -14,6 +14,25 @@ const token = 'local-test-token-that-is-not-a-real-credential';
 const excel_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const artifact_root = path.resolve('test_results/api');
 
+test('in-app edits create validated snapshots without changing the original workbook', async () => {
+  fs.mkdirSync(artifact_root, { recursive: true });
+  const directory = fs.mkdtempSync(path.join(artifact_root, 'editor_'));
+  const { Workbooks } = require('../../dist/api/workbooks.js');
+  const store = new ApiStore(path.join(directory, 'store.sqlite'));
+  try {
+    const workbooks = new Workbooks(store, directory);
+    const initial = workbooks.upload(sample_workbook(), 'sample.xlsx');
+    const edited = workbooks.edit(initial.id, { edits: [{ sheet: 'Header', cell: 'E2', value: '=literal text' }] });
+    assert.notEqual(edited.id, initial.id);
+    assert.equal(workbooks.sheets(initial.id).sheets[0].rows[1][4], 'DEMO_1');
+    assert.equal(workbooks.sheets(edited.id).sheets[0].rows[1][4], '=literal text');
+    assert.throws(() => workbooks.edit(initial.id, { edits: [{ sheet: 'Header', cell: 'C2', value: '' }] }), /SoldTo|Header/i);
+    assert.throws(() => workbooks.edit(initial.id, { edits: [{ sheet: '../other', cell: 'A2', value: '1' }] }), /Invalid sheet/);
+    assert.throws(() => workbooks.edit(initial.id, { edits: [{ sheet: 'Header', cell: 'ZZZ9999', value: '1' }] }), /editor limits/);
+    assert.equal(workbooks.sheets(initial.id).sheets[0].rows[1][0], '1');
+  } finally { store.close(); }
+});
+
 async function start_api(directory, step_delay_ms = 0) {
   const api = create_api({ data_directory: directory, token, step_delay_ms });
   api.server.listen(0, '127.0.0.1');

@@ -1,7 +1,9 @@
 @pick_confirm
-Feature: Confirm picked lines for the current sales order
+Feature: 08 - Confirm pending picks
+  Each query filters the current order and configured order type.
+  A returned group is submitted once; another query discovers any remaining groups.
 
-  Scenario: Confirm every pending group and verify no remaining records
+  Scenario: Confirm every pending group for an order
     Given I have a configured existing sales order for pick confirmation
     And I am logged into JD Edwards
     When I confirm pending picks for the current sales order until Find returns no records

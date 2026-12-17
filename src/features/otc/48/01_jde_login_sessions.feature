@@ -1,17 +1,18 @@
-Feature: JD Edwards login and browser sessions
+@sessions
+Feature: 01 - Prepare JD Edwards sessions
+  Sessions are isolated and owned by the workflow.
+  Lot preparation uses one availability pass across the selected Excel cases.
+  A temporary third inventory session starts only after discovering a third distinct new item/branch/lot combination.
+  Main-session detail entry may continue as each required lot becomes ready.
 
-  Scenario: Log into the main JDE session
+  @login
+  Scenario: Sign in to the main session
     Given I am logged into JD Edwards
     Then the main JDE dashboard is displayed
     And JDE has finished loading
 
-  Scenario: Prepare lot stock and isolated sessions before sales order entry
-    Given the main and secondary sessions are ready with lot stock prepared and third-session hold removal available
+  Scenario: Prepare inventory and isolated sessions
+    Given inventory preparation and isolated sessions are ready
     Then the workflow sessions are isolated and ready for their processes
-    And all selected Excel lots have sufficient On Hand stock before sales entry
-    And the temporary third session is closed after lot preparation
-    And I close the hold applications using their Close buttons
-    And I close the secondary and third JDE sessions
-
-
-
+    And prepared inventory covers the selected demand and required lot holds are cleared
+    And any temporary inventory session is closed after preparation

@@ -4,7 +4,13 @@ import { otc48_state, selected_report_cases } from './02_sales_order_entry.step'
 import { FreightReportInputsPage } from '../pages/otc/48/11_allocate_freight_to_revenue_business_unit';
 import { AllocateFreightToRevenueBusinessUnitPage } from '../pages/otc/48/11_allocate_freight_to_revenue_business_unit';
 
-const { When, Then } = createBdd();
+const { Given, When, Then } = createBdd();
+
+Given('the current order and isolated report sessions are ready', async ({ page }) => {
+  const state = otc48_state(page);
+  expect(state.result?.order_number).toBeTruthy();
+  if (!state.holds) throw new Error('Prepare the workflow-owned isolated report sessions first.');
+});
 
 When('I read F4981 for all selected orders in one secondary inquiry', async ({ page }) => {
   const state = otc48_state(page);

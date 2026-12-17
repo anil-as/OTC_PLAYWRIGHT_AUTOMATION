@@ -5,7 +5,11 @@ import { readdirSync } from 'node:fs';
 const regression_groups = {
   shared_jde_helpers: ['data_browser', 'fastpath', 'healer_demo', 'jde_messages', 'jde_navigation', 'loading', 'session_preparation', 'submission_response'],
   sales_and_inventory: ['hold_release_reuse', 'lot_availability', 'lot_inventory_actions', 'lot_preparation', 'sales_order_details', 'sales_order_header', 'sales_order_reuse', 'sales_order_submit'],
-  load_and_freight: ['approve_load', 'confirm_load', 'freight', 'invoice_reports', 'load_build_excel', 'load_build_selection', 'pick_confirm', 'report_lists', 'sales_update', 'trailer_seal', 'workflow_batch', 'workflow_summary'],
+  load_processing: ['approve_load', 'load_build_excel', 'load_build_selection', 'pick_confirm', 'trailer_seal'],
+  load_confirmation: ['confirm_load'],
+  freight_reports: ['freight', 'report_lists'],
+  invoice_and_sales_reports: ['invoice_reports', 'sales_update'],
+  workflow_selection: ['workflow_batch', 'workflow_summary'],
   desktop_ui: ['local_desktop', 'workbook_screen'],
 };
 const grouped_files = Object.values(regression_groups).flat().map(stem => `${stem}.spec.ts`);
@@ -24,6 +28,9 @@ export default defineConfig({
   reporter: 'list',
   projects: Object.entries(regression_groups).map(([name, stems]) => ({
     name,
+    // Confirm Load cases own their pages and fixtures. Parallelize independent
+    // scenarios so bounded no-acknowledgement tests do not serialize the file.
+    fullyParallel: name === 'load_confirmation',
     testMatch: stems.map(stem => `**/${stem}.spec.ts`),
   })),
 });

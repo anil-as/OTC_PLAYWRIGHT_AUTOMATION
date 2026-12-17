@@ -1,7 +1,9 @@
 @trailer_seal
-Feature: Add trailer and seal information
+Feature: 07 - Save trailer and seal information
+  Each selected case uses its own current load and matching Excel Others row.
+  Entry starts only after the Seals Revision form is ready.
 
-  Scenario: Add Excel trailer and seal data to an existing load
+  Scenario: Save Excel trailer and seal data for a load
     Given I have a configured existing load for trailer and seal information
     And I load and validate the trailer and seal inputs
     And I am logged into JD Edwards

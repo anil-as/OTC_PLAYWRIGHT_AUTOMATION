@@ -87,6 +87,13 @@ Given('multiple selected workflow cases have acknowledged order and load numbers
   }
 });
 
+Given('multiple selected workflow cases have acknowledged order numbers', async ({ page }) => {
+  const cases = selected_report_cases(page);
+  if (cases.length < 2 || cases.some(entry => !entry.data || !entry.result?.order_number)) {
+    throw new Error('Retain every selected case and its acknowledged order before batch reporting.');
+  }
+});
+
 function order(page: Page) {
   const state = orders.get(page);
   if (!state?.data || !state.entry) throw new Error('Load and validate Excel sales order data before entering the order.');
@@ -107,12 +114,12 @@ When('I open Sales Order Entry using the configured application and version', as
   await order(page).entry.open(application, version);
 });
 
-When('I enter Sold To, Ship To, Customer PO, Branch Plant and Requested Date from the Excel header', async ({ page }) => {
+When('I enter the sales header from Excel', async ({ page }) => {
   const { data, entry } = order(page);
   await entry.enter_header(data.header);
 });
 
-When('I save the header, confirm permitted warnings and close the template selector if displayed', async ({ page }) => {
+When('I save the header and continue past any template selection', async ({ page }) => {
   await order(page).entry.save_header();
 });
 
@@ -120,12 +127,12 @@ When('I calculate the promised delivery date as the JDE order date plus 14 calen
   await order(page).entry.calculate_delivery_date();
 });
 
-When('I enter all Excel detail lines in LineNo order with quantity, unit of measure, item, optional unit price, location, lot number and promised delivery date', async ({ page }) => {
+When('I enter the Excel detail lines in LineNo order as their lots become ready', async ({ page }) => {
   const { data, entry } = order(page);
   await entry.enter_details(data);
 });
 
-When('I submit the sales order, check Hold Code, start password lookup in the secondary session and confirm permitted warnings', async ({ page }) => {
+When('I submit the sales order and capture reported hold codes', async ({ page }) => {
   await order(page).entry.submit_order();
 });
 
@@ -133,7 +140,7 @@ Then('JDE displays a new non-empty Previous Order Number', async ({ page }) => {
   await order(page).entry.verify_order_created();
 });
 
-Then('I record the created order number, order date, promised delivery date and captured hold codes', async ({ page }) => {
+Then('the created order details and captured hold codes are recorded', async ({ page }) => {
   const { data, entry } = order(page);
   otc48_state(page).result = await entry.record_created_order(data.test_no);
 });
