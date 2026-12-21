@@ -583,6 +583,8 @@ by_id('login_form').addEventListener('submit', async event => {
   try {
     await request('/local/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(credentials) });
     verification_error = ''; signed_in = true;
+    by_id('verification_status').textContent = 'Sign-in verified. Background checks run every 30 minutes while idle.';
+    by_id('login_status').textContent = '';
     set_profile(credentials.user_id);
     by_id('sign_in').hidden = true;
     by_id('workbook_setup').hidden = false;

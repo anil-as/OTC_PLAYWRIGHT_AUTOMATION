@@ -14,7 +14,7 @@
     "api_start": "npm run api_build && node dist/api/server.js",
     "api_test": "npm run api_build && node --test tests/api/*.test.cjs",
     "api_demo": "node scripts/api_demo.cjs",
-    "workbook_ui_test": "playwright test --config tests/regression/playwright.config.ts workbook_screen.spec.ts --workers=1",
+    "workbook_ui_test": "playwright test --config tests/regression/playwright.config.ts --project=desktop_ui --workers=1",
     "docker_build": "docker build -t otc_automation:dev .",
     "docker_regression": "docker run --rm --init --network=none --shm-size=1g otc_automation:dev",
     "docker_connection_check": "docker run --rm --init --shm-size=1g otc_automation:dev xvfb-run -a npx --no-install playwright test --config playwright.config.ts --grep @connection_check --workers=1 --retries=0 --reporter=list --trace=off",
