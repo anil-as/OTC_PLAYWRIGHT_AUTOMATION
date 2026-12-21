@@ -7,6 +7,15 @@ const path = require('node:path');
 const { create_api } = require('../dist/api/app.js');
 const { verify_manifest } = require('./build_manifest.cjs');
 
+test('desktop retries a window close deferred by an active update check', () => {
+  const { execFileSync } = require('node:child_process');
+  const helper = path.resolve('.desktop_cache/desktop_close_test.exe');
+  const compiler = path.join(process.env.WINDIR, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
+  execFileSync(compiler, ['/nologo', '/target:exe', '/platform:x64', '/reference:System.Windows.Forms.dll',
+    `/out:${helper}`, path.resolve('scripts/desktop_close_test.cs')], { windowsHide: true, stdio: 'inherit' });
+  execFileSync(helper, [path.resolve('release/desktop_app/otc_automation.exe')], { windowsHide: true, stdio: 'inherit', timeout: 10000 });
+});
+
 test('packaged application files match their build manifest', () => {
   const identity = verify_manifest(path.resolve('release/desktop_app'));
   assert.match(identity.commit, /^[a-f0-9]{40}$/);

@@ -44,6 +44,7 @@ internal sealed class DesktopWindow : Form
     private DesktopUpdate available_update;
     private string update_installer;
     private bool update_busy;
+    private bool close_after_update;
 
     public DesktopWindow(string smoke_path, string smoke_server)
     {
@@ -127,7 +128,7 @@ internal sealed class DesktopWindow : Form
     // Reserve shutdown in the runtime before closing the view, so a late Run request cannot race closure.
     private async void check_close(object sender, FormClosingEventArgs args)
     {
-        if (update_busy && !closing_approved) { args.Cancel = true; return; }
+        if (update_busy && !closing_approved) { args.Cancel = true; close_after_update = true; return; }
         if (closing_approved || local_runtime == null || local_runtime.HasExited) return;
         args.Cancel = true;
         if (close_pending) return;
@@ -269,7 +270,7 @@ internal sealed class DesktopWindow : Form
                         available_update = await DesktopUpdates.check();
                         data = new { current = DesktopUpdates.current_version, version = available_update.version,
                             available = new Version(available_update.version) > new Version(DesktopUpdates.current_version), notes = available_update.notes };
-                    } finally { update_busy = false; }
+                    } finally { finish_update(); }
                 } else if (message["action"] == "install_update") {
                     if (update_busy || available_update == null || new Version(available_update.version) <= new Version(DesktopUpdates.current_version)) throw new InvalidOperationException("Check for a newer update first.");
                     update_busy = true;
@@ -281,7 +282,7 @@ internal sealed class DesktopWindow : Form
                         update_installer = installer;
                         closing_approved = true;
                         Close(); return;
-                    } finally { update_busy = false; }
+                    } finally { finish_update(); }
                 } else if (message["action"] == "copy_text") {
                     string text = message["text"];
                     if (text.Length > 10 * 1024 * 1024) throw new InvalidOperationException("Output is too large to copy.");
@@ -327,6 +328,16 @@ internal sealed class DesktopWindow : Form
             if (dialog.ShowDialog(this) != DialogResult.OK) args.Cancel = true;
             else args.ResultFilePath = dialog.FileName;
         }
+    }
+
+    // Replay only the deferred window-close request, including after a failed update check.
+    // Close still goes through the runtime's active-operation guard.
+    private void finish_update()
+    {
+        update_busy = false;
+        if (!close_after_update) return;
+        close_after_update = false;
+        if (!IsDisposed && !Disposing) BeginInvoke(new Action(Close));
     }
 
     private async void navigation_completed(object sender, CoreWebView2NavigationCompletedEventArgs args)
