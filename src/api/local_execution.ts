@@ -104,6 +104,7 @@ export class LocalExecution {
   private automatic_verification = false;
   private verification_checking = false;
   private verified_at?: number;
+  private deferred_verification_at?: number;
   private verification_error = '';
   private verification_message = '';
   private readonly verification_interval_ms = 30 * 60 * 1000;
@@ -133,14 +134,23 @@ export class LocalExecution {
     clearTimeout(this.verification_timer);
     if (!this.automatic_verification || this.closing) return;
     const remaining = this.verified_at === undefined ? 0 : this.verified_at + this.verification_interval_ms - this.now();
-    this.verification_timer = setTimeout(() => { void this.verify_if_due(); }, delay_ms ?? Math.max(0, remaining));
+    let delay = delay_ms ?? Math.max(0, remaining);
+    if (delay_ms !== undefined) this.deferred_verification_at = this.now() + delay_ms;
+    else if (this.deferred_verification_at !== undefined && this.deferred_verification_at > this.now()) {
+      delay = this.deferred_verification_at - this.now();
+    }
+    this.verification_timer = setTimeout(() => { void this.verify_if_due(true); }, delay);
     this.verification_timer.unref();
   }
 
   /** A background login owns the operation lock, never overlaps a workflow and never retries a failed check automatically. */
-  async verify_if_due() {
+  async verify_if_due(automatic = false) {
     if (!this.automatic_verification || this.closing) return;
+    if (automatic && this.deferred_verification_at !== undefined && this.deferred_verification_at > this.now()) {
+      this.schedule_verification(); return;
+    }
     if (this.task) { this.schedule_verification(60_000); return; }
+    if (!automatic) this.deferred_verification_at = undefined;
     if (this.credentials && this.verified_at !== undefined && this.now() < this.verified_at + this.verification_interval_ms) {
       this.schedule_verification(); return;
     }
