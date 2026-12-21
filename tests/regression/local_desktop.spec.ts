@@ -17,7 +17,7 @@ const test = base.extend<{ local_service: { url: string; calls: string[]; finish
       calls.push(request.action);
       if(request.background) { await verification_gate; if(reject_background) throw new Error('Fixture VPN disconnected'); }
       if (request.action === 'login' && request.credentials.password !== 'fixture_password') throw new Error('Rejected fixture login');
-      if (request.action === 'workflow') { request.on_activity?.('[Sales] Starting fixture order'); request.on_activity?.('fixture_password'); await finished; if(request.credentials.user_id === 'failing_user') throw new Error('Fixture workflow stopped'); return { summary: [{ test_no: '1', order_number: '12345', load_number: '9876' }] }; }
+      if (request.action === 'workflow') { request.on_summary?.({test_no:'1',order_number:'12345',load_number:''}); request.on_activity?.('[Sales] Starting fixture order'); request.on_activity?.('fixture_password'); await finished; if(request.credentials.user_id === 'failing_user') throw new Error('Fixture workflow stopped'); return { summary: [{ test_no: '1', order_number: '12345', load_number: '9876' }] }; }
     } });
     api.server.listen(0, '127.0.0.1'); await once(api.server, 'listening');
     const address = api.server.address();
@@ -38,6 +38,8 @@ test('requires sign-in, previews Excel, guards stale selection and shows acknowl
   await page.goto(local_service.url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   await page.locator('#profile_menu summary').click(); await page.locator('#open_credentials').click();
+  await expect(page.locator('#sign_in')).toBeVisible();
+  await page.locator('#nav_excel').click();
   await expect(page.locator('#sign_in')).toBeVisible();
   await expect(page.locator('#workbook_setup')).toBeHidden();
   await page.locator('#jde_user').fill('fixture_user');
@@ -61,7 +63,9 @@ test('requires sign-in, previews Excel, guards stale selection and shows acknowl
   await page.locator('#confirm_live').check();
   await page.locator('#run_workflow').click();
   await expect(page.locator('#run_status')).toContainText('Running on this computer');
-  await expect(page.getByRole('tab', {name:'Log',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('tab', {name:'Results and errors',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#result_cards')).toContainText('12345');
+  await page.getByRole('tab', {name:'Log',exact:true}).click();
   await expect(page.locator('#activity_log')).toContainText('[Sales] Starting fixture order');
   await expect(page.locator('#activity_log')).toContainText('[redacted]');
   await expect(page.locator('#execution_panel')).toBeVisible();
@@ -73,13 +77,16 @@ test('requires sign-in, previews Excel, guards stale selection and shows acknowl
   await expect(page.locator('#choose_workbook')).toBeDisabled();
   expect(local_service.calls).toEqual(['login', 'login', 'workflow']);
   await page.getByRole('tab', {name:'Results and errors',exact:true}).click();
-  await expect(page.locator('#run_results')).toContainText('Results will appear');
+  await expect(page.locator('#result_cards')).toContainText('Waiting');
   await page.waitForResponse(response => /\/jobs\/[^/?]+$/.test(new URL(response.url()).pathname) && response.request().method() === 'GET');
   await expect(page.getByRole('tab', {name:'Results and errors',exact:true})).toHaveAttribute('aria-selected','true');
   await page.getByRole('tab', {name:'Log',exact:true}).click();
   local_service.finish();
   await expect(page.locator('#run_status')).toContainText('background report completion is not verified');
   await expect(page.locator('#run_results')).toContainText('12345');
+  await expect(page.locator('#result_cards')).toContainText('Successfully completed');
+  await expect(page.locator('#result_cards')).toContainText('9876');
+  await page.screenshot({path:'test_results/run_results_screen.png'});
   await expect(page.getByRole('tab', {name:'Results and errors',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(page.locator('#run_results')).toBeVisible();
   await page.getByRole('tab', {name:'Log',exact:true}).click();
@@ -258,11 +265,11 @@ test('saved credentials have an explicit verification action and every disabled 
   await page.locator('#profile_menu summary').click();
   await page.locator('#change_credentials').click();
   await page.locator('#nav_run').click();
-  await expect(page.locator('#run_panel')).toBeVisible();
+  await expect(page.locator('#run_panel')).toBeHidden();
+  await expect(page.locator('#sign_in')).toBeVisible();
   await expect(page.locator('#run_block_reason')).toContainText('Verify your JDE sign-in');
   await expect(page.locator('#run_workflow')).toBeDisabled();
   await expect(page.locator('#run_workflow')).toHaveCSS('cursor','not-allowed');
-  await page.locator('#verify_credentials').click();
   await expect(page.locator('#use_saved')).toBeVisible();
   await page.locator('#use_saved').click();
   await expect(page.locator('#session_readiness')).toHaveText('Sign-in verified');
@@ -442,7 +449,9 @@ test('saved sign-in restores automatically and a failed background check offers 
   try {
     await page.reload(); await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
     await expect(page.locator('#session_readiness')).toHaveText('Checking in background');
-    await expect(page.locator('#sign_in')).toBeHidden();
+    await expect(page.locator('#verification_overlay')).toBeVisible();
+    await page.screenshot({path:'test_results/startup_loading_screen.png'});
+    await expect(page.locator('main')).toHaveJSProperty('inert', true);
     await expect(page.locator('#choose_workbook')).toBeDisabled();
     release();
     await expect(page.locator('#session_readiness')).toHaveText('Sign-in verified');
@@ -451,7 +460,7 @@ test('saved sign-in restores automatically and a failed background check offers 
     await page.request.post(local_service.url+'/local/logout',{data:{}});
     local_service.reject_checks();
     await page.reload(); await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-    await expect(page.locator('#verification_status')).toContainText('Check VPN and credentials');
+    await expect(page.locator('#verification_status')).toContainText('Check your user ID and password');
     await expect(page.locator('#run_workflow')).toBeDisabled();
     const saved = await (await page.request.get(local_service.url+'/local/saved_credentials')).json();
     expect(saved.available).toBe(true);
@@ -512,6 +521,10 @@ test('workbook home edits validated snapshots and keeps the application shell wi
   });
   await page.goto(local_service.url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('#sign_in')).toBeVisible();
+  await page.locator('#jde_user').fill('fixture_user');
+  await page.locator('#jde_password').fill('fixture_password');
+  await page.locator('#sign_in_button').click();
   await expect(page.locator('#excel_setup')).toBeVisible();
   await expect(page.locator('#sign_in')).toBeHidden();
   await page.getByLabel('Excel workbook', { exact: true }).setInputFiles({ name: 'fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: approved_workbook() });
@@ -538,18 +551,20 @@ test('workbook home edits validated snapshots and keeps the application shell wi
     expect(run && run.y + run.height).toBeLessThanOrEqual(viewport.height);
     await page.locator('#nav_excel').click();
   }
-  expect(local_service.calls).toEqual([]);
+  expect(local_service.calls).toEqual(['login']);
 });
 
-test('sidebar updates show an availability bubble and dismiss latest-version notices', async ({ page, local_service }) => {
+test('startup checks updates and top-right release requires confirmation', async ({ page, local_service }) => {
   await page.addInitScript(() => {
     const listeners = new Set<(event: any) => void>();
     (window as any).otc_desktop = true;
     (window as any).update_available = true;
+    (window as any).native_calls = [];
     (window as any).chrome = { webview: {
       addEventListener: (_: string, listener: any) => listeners.add(listener),
       removeEventListener: (_: string, listener: any) => listeners.delete(listener),
       postMessage: (message: any) => {
+        (window as any).native_calls.push(message.action);
         queueMicrotask(() => { for (const listener of listeners) listener({ data: { id: message.id, data: { available: (window as any).update_available, version: '9.0', current: '1.0' } } }); });
       },
     } };
@@ -558,13 +573,17 @@ test('sidebar updates show an availability bubble and dismiss latest-version not
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('#nav_credentials')).toHaveCount(0);
   await expect(page.locator('footer')).toHaveCount(0);
-  await expect(page.locator('.sidebar #check_update')).toBeVisible();
+  await expect(page.locator('.sidebar #check_update')).toHaveCount(0);
+  await expect(page.locator('#nav_activity')).toHaveCount(0);
+  await expect(page.locator('header #check_update')).toBeVisible();
+  await expect(page.locator('#build_identity')).toHaveText('v9.0');
+  expect(await page.evaluate(() => (window as any).native_calls)).toEqual(['check_update']);
   await page.locator('#check_update').click();
-  await expect(page.locator('#update_bubble')).toBeVisible();
-  await expect(page.locator('#install_update')).toBeVisible();
-  await page.evaluate(() => { (window as any).update_available = false; });
+  await expect(page.locator('#update_dialog')).toBeVisible();
+  await expect(page.locator('#update_release')).toContainText('9.0');
+  await page.locator('#cancel_update').click();
+  expect(await page.evaluate(() => (window as any).native_calls)).toEqual(['check_update']);
   await page.locator('#check_update').click();
-  await expect(page.locator('#update_message')).toContainText('You have the latest version');
-  await expect(page.locator('#update_bubble')).toBeHidden();
-  await expect(page.locator('#update_notice')).toBeHidden({ timeout: 6000 });
+  await page.locator('#confirm_update').click();
+  expect(await page.evaluate(() => (window as any).native_calls)).toEqual(['check_update','install_update']);
 });

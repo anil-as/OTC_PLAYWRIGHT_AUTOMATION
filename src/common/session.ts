@@ -4,8 +4,7 @@ import { LoginPage } from '../utils/login';
 import { LoadingPage } from '../utils/loading';
 
 // JDE_URL can override the recorded development environment without changing code.
-const default_login_url =
-  'http://erpwebdeva22.oildri.com:83/jde/E1Menu.maf?RENDER_MAFLET=E1Menu&jdeowpBackButtonProtect=PROTECTED';
+import { jde_login_url as default_login_url } from '../config/jde';
 
 /** Authenticate the supplied Playwright page; the caller keeps that page for subsequent actions. */
 export class JdeSession {

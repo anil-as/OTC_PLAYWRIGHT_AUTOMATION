@@ -226,7 +226,7 @@ test('failed background verification blocks runs, keeps the vault and pauses unt
   assert.equal(checks,1);
   reject = true; advance(30*60*1000); await local.verify_if_due();
   assert.equal(local.status().authenticated,false);
-  assert.match(local.status().verification.error,/Check VPN and credentials/);
+  assert.match(local.status().verification.error,/Check your user ID and password/);
   assert.equal(local.status().verification.next_check_at,null);
   assert.equal(JSON.stringify(local.status()).includes('private server detail'),false);
   assert.deepEqual(saved,credentials);
@@ -257,4 +257,50 @@ test('selected runs validate every case and preserve inputs across an idempotent
   input.runtime_inputs[1].order_number = '789';
   assert.equal((await request('/local/runs',input,headers)).status,409);
   assert.equal(calls.length,2);
+});
+
+
+test('connection verification retries only the read-only probe three times and aborts before login', async t => {
+  const { createServer } = require('node:http');
+  const { create_playwright_runner } = require('../../dist/api/local_execution');
+  let probes = 0;
+  const server = createServer((request, response) => { probes++; response.writeHead(503); response.end(); });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const messages = [];
+  const runner = create_playwright_runner(`http://127.0.0.1:${server.address().port}/login`);
+  await assert.rejects(runner({ action:'login', credentials, output_directory:'unused', on_verification: message => messages.push(message) }), /three connection retries/);
+  assert.equal(probes, 4);
+  assert.equal(messages.length, 4);
+  assert.match(messages[3], /retry 3 of 3/);
+  assert.equal(messages.some(message => message.includes('credentials')), false);
+});
+
+test('manual verification exposes progress without credentials and live results arrive before completion', async t => {
+  let finish_login; const login_gate = new Promise(resolve => { finish_login = resolve; });
+  let finish_run; const run_gate = new Promise(resolve => { finish_run = resolve; });
+  const {local,input,store} = await verification_fixture(t, async request => {
+    if(request.action === 'login') {
+      assert.equal(request.background, true);
+      request.on_verification('Verifying credentials'); await login_gate;
+    } else {
+      request.on_summary({test_no:'1',order_number:'12345',load_number:''}); await run_gate;
+      return {summary:[{test_no:'1',order_number:'12345',load_number:'9876'}]};
+    }
+  });
+  try {
+    const login = local.login(credentials);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(local.status().verification.checking,true);
+    assert.equal(local.status().verification.message,'Verifying credentials');
+    assert.equal(JSON.stringify(local.status()).includes(credentials.password),false);
+    finish_login(); await login;
+    assert.equal(local.status().verification.checking,false);
+    const run = local.create(input,'streamed_results_001');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(store.get_job(run.job.id).status,'running');
+    assert.equal(store.get_job(run.job.id).summary[0].order_number,'12345');
+    finish_run(); await settle_verification(local);
+    assert.equal(store.get_job(run.job.id).summary[0].load_number,'9876');
+  } finally {finish_login();finish_run();}
 });

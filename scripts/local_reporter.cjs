@@ -23,6 +23,16 @@ class LocalReporter {
   }
   emit_line(line) {
     if (!line.trim() || this.lines++ >= 10000) return;
+    if (line.startsWith('[Desktop result] ')) {
+      try {
+        const entry = JSON.parse(line.slice('[Desktop result] '.length));
+        if (['test_no','order_number','load_number'].every(key => typeof entry[key] === 'string' && /^[0-9]*$/.test(entry[key]))) {
+          const summary = Object.fromEntries(['test_no','order_number','load_number'].map(key => [key, entry[key].slice(0,128)]));
+          process.stdout.write(JSON.stringify({ summary }) + '\n');
+          return;
+        }
+      } catch { /* Malformed result lines remain ordinary redacted activity. */ }
+    }
     const message = this.redact(line).replace(/(password|authorization|cookie|token)\s*[:=]\s*\S+/gi, '$1=[redacted]');
     process.stdout.write(JSON.stringify({ activity: message.slice(0, 2000) }) + '\n');
   }

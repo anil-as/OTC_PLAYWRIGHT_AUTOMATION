@@ -44,6 +44,7 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
     await stage('02 - Sales Order Entry', async entry => {
       sales_data = entry.data;
       entry.order = await sales.enter_sales_order(entry.data, entry === cases[cases.length - 1]);
+      console.log('[Desktop result] ' + JSON.stringify({ test_no: entry.data.test_no, order_number: entry.order.order_number, load_number: '' }));
       if (cases.length > 1) {
         const order = entry.order;
         const branch = entry.data.header.branch_plant;
@@ -82,6 +83,7 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
     }
     await stage('05 - Build load', async entry => {
       entry.load = await new LoadBuildPage(page).build(entry.order!.order_number, entry.data.load_build);
+      console.log('[Desktop result] ' + JSON.stringify({ test_no: entry.data.test_no, order_number: entry.order!.order_number, load_number: entry.load.load_number }));
       return entry.load;
     });
     await stage('06 - Approve load', entry => new ApproveLoadPage(page).approve(entry.load!.load_number));

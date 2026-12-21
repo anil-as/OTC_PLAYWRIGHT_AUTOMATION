@@ -59,6 +59,7 @@ export async function run_selected_processes(page: Page, inputs: ReturnType<type
               requirement => holds!.wait_for_lot(requirement), () => holds!.wait_for_preparation());
             const order = await sales.enter_sales_order(entry.data);
             entry.order_number = order.order_number; entry.hold_codes = order.hold_codes;
+            console.log('[Desktop result] ' + JSON.stringify({ test_no: entry.data.test_no, order_number: entry.order_number, load_number: entry.load_number }));
             await holds!.wait_for_preparation();
             result = order; break;
           }
@@ -80,7 +81,9 @@ export async function run_selected_processes(page: Page, inputs: ReturnType<type
             const load = await new LoadBuildPage(page).build(entry.order_number, {
               vehicle_type: entry.runtime!.vehicle_type!, mode_of_transport: entry.runtime!.mode_of_transport!, carrier_number: entry.runtime!.carrier_number!,
             });
-            entry.load_number = load.load_number; result = load; break;
+            entry.load_number = load.load_number; result = load;
+            console.log('[Desktop result] ' + JSON.stringify({ test_no: entry.data.test_no, order_number: entry.order_number, load_number: entry.load_number }));
+            break;
           }
           case 6: result = await new ApproveLoadPage(page).approve(entry.load_number); break;
           case 7: result = await new TrailerSealPage(page).add(entry.load_number, { trailer_id: entry.runtime!.trailer_id!, seal_number: entry.runtime!.seal_number! }); break;

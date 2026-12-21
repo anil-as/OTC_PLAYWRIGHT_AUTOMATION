@@ -7,6 +7,8 @@ import { createInterface } from 'node:readline';
 import { ApiStore, type JobInput, type JobRecord } from './store';
 import type { CredentialVault } from './credential_vault';
 import { ApiError, Workbooks } from './workbooks';
+import { jde_login_url } from '../config/jde';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export interface LocalCredentials { user_id: string; password: string }
 export interface LocalRunRequest {
@@ -14,6 +16,8 @@ export interface LocalRunRequest {
   output_directory: string; workbook_path?: string; input?: JobInput;
   on_activity?: (message: string) => void;
   background?: boolean;
+  on_verification?: (message: string) => void;
+  on_summary?: (entry: LocalOutcome['summary'][number]) => void;
 }
 export interface LocalOutcome { summary: { test_no: string; order_number: string; load_number: string }[] }
 export type LocalRunner = (request: LocalRunRequest) => Promise<LocalOutcome | void>;
@@ -27,6 +31,22 @@ export const run_local_playwright = create_playwright_runner();
 /** URL injection is for a local test fixture only; the desktop API never accepts a target URL. */
 export function create_playwright_runner(login_url?: string): LocalRunner {
  return async request => {
+  if (request.action === 'login') {
+    // Only this read-only connection probe is retried; authentication is attempted once.
+    for (let attempt = 0; attempt <= 3; attempt++) {
+      request.on_verification?.(attempt ? `Checking VPN connection — retry ${attempt} of 3…` : 'Checking VPN connection…');
+      try {
+        const response = await fetch(login_url || jde_login_url, { signal: AbortSignal.timeout(10000) });
+        await response.body?.cancel();
+        if (!response.ok) throw new Error('JDE endpoint unavailable');
+        break;
+      } catch {
+        if (attempt === 3) throw new ApiError(503, 'vpn_unavailable', 'Unable to reach JDE after three connection retries. Connect your VPN, then try again. Startup verification was stopped.');
+        await delay(1000);
+      }
+    }
+    request.on_verification?.('Verifying your JDE credentials securely…');
+  }
   const root = resolve(__dirname, '../..');
   if (existsSync(join(root, 'build_manifest.json'))) {
     const identity = require(join(root, 'scripts/build_manifest.cjs')).verify_manifest(root);
@@ -38,7 +58,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
   }
   Object.assign(environment, {
     OTC48_DESKTOP_MODE: '1', JDE_USER_ID: request.credentials.user_id, JDE_PASSWORD: request.credentials.password,
-    OTC48_BACKGROUND_LOGIN: request.action === 'login' && request.background ? '1' : '0',
+    OTC48_BACKGROUND_LOGIN: request.action === 'login' ? '1' : '0',
     OTC48_ARTIFACT_RUN_ID: randomUUID(), OTC48_DESKTOP_OUTPUT: request.output_directory,
     PLAYWRIGHT_BROWSERS_PATH: join(root, 'browser_runtime'), PLAYWRIGHT_NO_COPY_PROMPT: '1',
     OTC48_RUN_SELECTION: request.input?.steps ? JSON.stringify({ steps: request.input.steps, runtime_inputs: request.input.runtime_inputs }) : '',
@@ -56,7 +76,11 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
     const lines = createInterface({ input: child.stdout! });
     lines.on('line', line => {
       if (line.length > 16000) return;
-      try { const event = JSON.parse(line); if (typeof event.activity === 'string') request.on_activity?.(event.activity); }
+      try {
+        const event = JSON.parse(line);
+        if (typeof event.activity === 'string') request.on_activity?.(event.activity);
+        if (event.summary && ['test_no','order_number','load_number'].every(key => typeof event.summary[key] === 'string')) request.on_summary?.(event.summary);
+      }
       catch { /* Only the reporter's structured activity protocol is accepted. */ }
     });
     child.once('error', () => reject(new Error('Local browser runner could not start.')));
@@ -81,6 +105,7 @@ export class LocalExecution {
   private verification_checking = false;
   private verified_at?: number;
   private verification_error = '';
+  private verification_message = '';
   private readonly verification_interval_ms = 30 * 60 * 1000;
 
   constructor(private readonly store: ApiStore, private readonly workbooks: Workbooks,
@@ -96,7 +121,7 @@ export class LocalExecution {
   status() { return { authenticated: !!this.credentials, user_id: this.credentials?.user_id || '', busy: !!this.task,
     verification: { checking: this.verification_checking, verified_at: this.verified_at ?? null,
       next_check_at: this.automatic_verification && this.verified_at !== undefined ? this.verified_at + this.verification_interval_ms : null,
-      interval_minutes: 30, error: this.verification_error } }; }
+      interval_minutes: 30, error: this.verification_error, message: this.verification_message } }; }
 
   /** Enable idle checks once per app session. Repeated calls never create overlapping or early logins. */
   start_verification() {
@@ -121,19 +146,20 @@ export class LocalExecution {
     }
     clearTimeout(this.verification_timer);
     this.verification_checking = true;
+    this.verification_message = 'Checking VPN connection…';
     // Reserve the lock before reading the encrypted vault, so Run cannot race that asynchronous read.
     this.task = Promise.resolve().then(async () => {
       const credentials = this.credentials || await this.vault?.load();
       if (!credentials) { this.automatic_verification = false; return; }
-      await this.runner({ action: 'login', background: true, credentials, output_directory: join(this.directory, 'live', randomUUID()) });
+      await this.runner({ action: 'login', background: true, credentials, on_verification: message => { this.verification_message = message; }, output_directory: join(this.directory, 'live', randomUUID()) });
       this.credentials = credentials;
       this.verified_at = this.now();
       this.verification_error = '';
     });
     try { await this.task; }
-    catch {
+    catch (error) {
       this.credentials = undefined;
-      this.verification_error = 'Background sign-in did not complete. Check VPN and credentials, then retry verification.';
+      this.verification_error = error instanceof ApiError ? error.message : 'JDE credential verification did not complete. Check your user ID and password, then verify again.';
       this.automatic_verification = false;
     } finally {
       this.task = undefined;
@@ -158,7 +184,9 @@ export class LocalExecution {
     }
     if (fields.remember !== undefined && typeof fields.remember !== 'boolean') throw new ApiError(400, 'invalid_request', 'Remember must be a boolean.');
     const credentials = { user_id: fields.user_id.trim(), password: fields.password };
-    this.task = this.runner({ action: 'login', credentials, output_directory: join(this.directory, 'live', randomUUID()) });
+    this.verification_checking = true;
+    this.verification_message = 'Checking VPN connection…';
+    this.task = Promise.resolve().then(() => this.runner({ action: 'login', background: true, credentials, on_verification: message => { this.verification_message = message; }, output_directory: join(this.directory, 'live', randomUUID()) }));
     try {
       await this.task;
       if (fields.remember === true) {
@@ -173,10 +201,11 @@ export class LocalExecution {
     }
     catch (error) {
       this.automatic_verification = false;
+      this.verification_error = error instanceof ApiError ? error.message : 'JDE sign-in did not complete. Check your credentials and try again.';
       if (error instanceof ApiError) throw error;
       throw new ApiError(422, 'login_failed', 'JDE sign-in did not complete. Check VPN, credentials and browser availability.');
     }
-    finally { this.task = undefined; this.schedule_verification(); }
+    finally { this.task = undefined; this.verification_checking = false; this.schedule_verification(); }
     return this.status();
   }
 
@@ -232,6 +261,10 @@ export class LocalExecution {
     const credentials = this.credentials;
     let activity_count = 0;
     this.task = Promise.resolve().then(() => this.runner({ action: 'workflow', credentials, input, workbook_path,
+      on_summary: entry => {
+        job.summary = [...(job.summary || []).filter(row => row.test_no !== entry.test_no), entry];
+        this.store.update_job(job, 'Generated order/load results updated.');
+      },
       on_activity: message => {
         if (activity_count++ >= 10000) return;
         let safe = String(message).slice(0, 2000);
