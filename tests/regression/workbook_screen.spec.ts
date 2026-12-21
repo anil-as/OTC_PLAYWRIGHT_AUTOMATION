@@ -105,3 +105,26 @@ test('uses Save As when available and treats cancellation as a normal user choic
   await expect(page.locator('#download_status')).toContainText('Save cancelled.');
   await expect(page.getByRole('button', { name: 'Download sample Excel' })).toBeEnabled();
 });
+
+test('keeps batch results compact and preserves failure details without the duplicate log panel', async ({ page, workbook_service }, test_info) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(workbook_service);
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await expect(page.getByRole('button', { name: /verify/i })).toHaveCount(0);
+  await expect(page.locator('.sidebar_bottom #build_identity')).toHaveCount(1);
+  await page.evaluate(() => {
+    const ui = window as unknown as { render_job: (job: unknown) => void };
+    ui.render_job({ id: 'ui_sample', status: 'failed', created_at: new Date().toISOString(),
+      input: { selection: '1-20' }, detail: 'Connection interrupted. Review JDE before restarting.',
+      summary: Array.from({ length: 20 }, (_, index) => ({ test_no: String(index + 1), order_number: String(1000 + index), load_number: '' })) });
+  });
+  await expect(page.getByRole('table', { name: 'Test results' })).toBeVisible();
+  await expect(page.locator('#result_cards tbody tr')).toHaveCount(20);
+  await expect(page.locator('#result_detail')).toContainText('Review JDE before restarting');
+  await expect(page.locator('#run_results')).toHaveCount(0);
+  const row = await page.locator('#result_cards tbody tr').first().boundingBox();
+  expect(row?.height).toBeLessThanOrEqual(36);
+  await page.screenshot({ path: test_info.outputPath('compact_results.png'), fullPage: true });
+  expect(errors).toEqual([]);
+});
