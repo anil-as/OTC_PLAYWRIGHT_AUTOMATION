@@ -25,6 +25,18 @@ $version = $manifest.version
 if ($manifest.schema -ne 1 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release identity.' }
 if (!$bootstrap -and ($manifest.dirty -or $manifest.commit -ne $run.head_sha)) { throw 'Installer must be built from the clean CI commit.' }
 if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.installer_sha256 -or (Get-Item -LiteralPath $installer).Length -ne $manifest.installer_length) { throw 'CI installer hash/length mismatch; nothing was published.' }
+$private_key_path = Join-Path $project_root '.desktop_cache/update_signing/private_key.xml'
+$public_key_path = Join-Path $project_root 'desktop/update_public_key.xml'
+if (!(Test-Path -LiteralPath $private_key_path)) { throw 'Signing private key is missing. Restore its secure backup; do not generate a replacement. Nothing was published.' }
+if (!(Test-Path -LiteralPath $public_key_path)) { throw 'Embedded update public key is missing. Nothing was published.' }
+$signing_key = New-Object System.Security.Cryptography.RSACryptoServiceProvider
+$signing_key.PersistKeyInCsp = $false
+try {
+    $signing_key.FromXmlString((Get-Content -LiteralPath $private_key_path -Raw))
+    $embedded_public_key = [System.IO.File]::ReadAllText($public_key_path).Trim()
+    $signing_public_key = $signing_key.ToXmlString($false).Trim()
+    if ($signing_public_key -ne $embedded_public_key) { throw 'Signing private key does not match the embedded public key. Restore the original key pair. Nothing was published.' }
+} finally { $signing_key.Dispose() }
 $identity = aws sts get-caller-identity --profile $profile --region $region --output json | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $identity.Account -ne '714000190439') { throw 'Sign in to the intended AWS account first.' }
 $key = "updates/releases/$version/otc_setup.exe"
