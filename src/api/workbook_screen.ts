@@ -614,8 +614,8 @@ by_id('change_credentials').addEventListener('click', async () => {
   if (busy || running || pending_request) return;
   set_busy(true);
   try {
-    await request('/local/logout?clear_workspace=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    verification_error = ''; session_revision++; signed_in = false; selected_workbook = null; source_path = ''; configured = false; workbook_sheets = []; active_sheet = ''; editor_workbook_id = ''; editor_edits.clear(); preview_valid = false; screen_history.length = 0; screen('profile');
+    await request('/local/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    verification_error = ''; session_revision++; signed_in = false; screen_history.length = 0; screen('profile');
     by_id('verification_status').textContent = 'Verify your JDE sign-in to continue.';
     set_profile('');
     by_id('jde_password').value = ''; by_id('login_status').textContent = 'Enter your new credentials and save. Sign-in is checked automatically before saved credentials are replaced.';
