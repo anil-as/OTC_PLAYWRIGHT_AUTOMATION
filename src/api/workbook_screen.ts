@@ -36,8 +36,9 @@ export const workbook_js = String.raw`
 'use strict';
 const by_id = id => document.getElementById(id);
 const back_button = document.createElement('button');
-back_button.id = 'back_button'; back_button.className = 'icon_button'; back_button.innerHTML = '&#x2039;'; back_button.setAttribute('aria-label', 'Go back'); back_button.title = 'Go back';
+back_button.id = 'back_button'; back_button.className = 'icon_button'; back_button.innerHTML = '&#x2039;'; back_button.setAttribute('aria-label', 'Go back'); back_button.title = 'Go back'; back_button.style.border = '0'; back_button.style.background = 'transparent';
 by_id('sign_in').prepend(back_button);
+let settings_panel = null;
 by_id('profile_avatar').innerHTML = '&#9881;';
 const change_url_button = document.createElement('button'); change_url_button.id = 'change_url'; change_url_button.type = 'button'; change_url_button.textContent = 'Change URL';
 by_id('change_credentials').textContent = 'Change credentials'; by_id('change_credentials').parentElement.prepend(change_url_button);
@@ -50,10 +51,11 @@ const excel_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.
 const runtime_field_requirements = ${JSON.stringify(runtime_field_requirements)};
 const run_process_names = ${JSON.stringify(['Sessions', 'Sales order entry', 'Release holds', 'Print acknowledgment', 'Build load', 'Approve load', 'Trailer and seal', 'Pick confirm', 'Confirm load', 'Freight update', 'Allocate freight to revenue business unit', 'Update preference on billable freight', 'Invoice edit', 'Print invoice domestic', 'Sales update'])};
 const run_controls = document.createElement('div'); run_controls.className = 'run_controls';
-const stop_run = document.createElement('button'); stop_run.id = 'stop_run'; stop_run.className = 'run_control stop_control'; stop_run.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16H7z"/></svg><span>Stop after process</span>'; stop_run.hidden = true;
-const abort_run = document.createElement('button'); abort_run.id = 'abort_run'; abort_run.className = 'run_control abort_control'; abort_run.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg><span>Abort run</span>'; abort_run.hidden = true;
+const stop_run = document.createElement('button'); stop_run.id = 'stop_run'; stop_run.className = 'run_control stop_control'; stop_run.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 4h10v16H7z"/></svg><span>Stop after process</span>'; stop_run.hidden = true;
+const abort_run = document.createElement('button'); abort_run.id = 'abort_run'; abort_run.className = 'run_control abort_control'; abort_run.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg><span>Abort run</span>'; abort_run.hidden = true;
 run_controls.append(stop_run, abort_run); by_id('return_to_run').before(run_controls);
-const run_control_style = document.createElement('style'); run_control_style.textContent = '.run_controls{display:flex;gap:8px;align-items:center;margin-bottom:6px}.run_control{display:inline-flex;align-items:center;gap:7px;min-height:34px;font-size:11px;font-weight:600}.run_control svg,.run_dialog_icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}.stop_control{color:var(--blue);background:#eef4fc;border-color:#cbdcf2}.abort_control{color:#a24032;background:#fff5f2;border-color:#f0c8bf}.run_dialog{width:430px;padding:26px;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 80px #1c325538}.run_dialog::backdrop{background:#14284666;backdrop-filter:blur(4px)}.run_dialog h2{font-size:18px;margin:13px 0 7px}.run_dialog p{font-size:12px;margin-bottom:18px}.run_dialog select{width:100%;min-height:42px}.run_dialog .dialog_actions{gap:8px}.run_dialog_icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center}.stop_icon{color:var(--blue);background:#eaf2fd}.abort_icon{color:#a24032;background:#fff0ec}.run_dialog .danger{color:white;background:#b54c3e;border-color:#b54c3e}'; document.head.appendChild(run_control_style);
+const stop_notice = document.createElement('p'); stop_notice.id = 'stop_notice'; stop_notice.hidden = true; stop_notice.setAttribute('role', 'status'); by_id('run_status').after(stop_notice);
+const run_control_style = document.createElement('style'); run_control_style.textContent = '.run_controls{display:flex;gap:8px;align-items:center;margin-bottom:6px}.run_control{display:inline-flex;align-items:center;gap:7px;min-height:34px;font-size:11px;font-weight:600}.run_control svg,.run_dialog_icon svg{width:16px;height:16px;fill:none!important;stroke:currentColor;stroke-width:1.8}.stop_control{color:var(--blue);background:#eef4fc;border-color:#cbdcf2}.abort_control{color:#a24032;background:#fff5f2;border-color:#f0c8bf}.run_dialog{width:430px;height:auto;max-height:fit-content;overflow:visible;padding:26px;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 80px #1c325538}.run_dialog::backdrop{background:#14284666;backdrop-filter:blur(4px)}.run_dialog h2{font-size:18px;margin:13px 0 7px}.run_dialog p{font-size:12px;margin-bottom:18px}.run_dialog select{width:100%;min-height:42px}.run_dialog .dialog_actions{gap:8px}.run_dialog_icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center}.stop_icon{color:var(--blue);background:#eaf2fd}.abort_icon{color:#a24032;background:#fff0ec}.run_dialog .danger{color:white;background:#b54c3e;border-color:#b54c3e}.settings_panel{width:min(100%,520px);margin:auto;padding:30px 34px;background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 35px #274b8010}.settings_panel h1{font-size:22px;margin:0 0 20px}.settings_panel form{display:grid;gap:14px}.settings_panel input{width:100%}.settings_panel .settings_actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}.settings_panel .settings_status{font-size:11px;min-height:17px;margin:0}#stop_notice{font-size:11px;color:#44658e;background:#edf4fc;border:1px solid #cfdef1;padding:8px 11px;border-radius:8px;margin:0 0 8px}'; document.head.appendChild(run_control_style);
 const stop_dialog = document.createElement('dialog'); stop_dialog.id = 'stop_dialog'; stop_dialog.className = 'run_dialog'; stop_dialog.setAttribute('aria-labelledby', 'stop_title');
 stop_dialog.innerHTML = '<form id="stop_form"><div class="run_dialog_icon stop_icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v16H7z"/></svg></div><h2 id="stop_title">Choose where to stop</h2><p>The workflow will finish the selected process, then stop safely.</p><label for="stop_step">Stop after</label><select id="stop_step" required></select><div class="dialog_actions"><button id="cancel_stop" type="button">Cancel</button><button class="primary" type="submit">Set stop point</button></div></form>';
 const abort_dialog = document.createElement('dialog'); abort_dialog.id = 'abort_dialog'; abort_dialog.className = 'run_dialog'; abort_dialog.setAttribute('aria-labelledby', 'abort_title');
@@ -144,9 +146,19 @@ function screen(name) {
   by_id('sign_in_notice').hidden = signed_in;
   window.scrollTo(0, 0);
   back_button.hidden = name !== 'profile';
-  back_button.disabled = !screen_history.length || busy || running || pending_request;
+  back_button.disabled = (!settings_panel && !screen_history.length) || busy || running || pending_request;
 }
-back_button.addEventListener('click', () => { if (busy || running || pending_request || !screen_history.length) return; screen(screen_history.pop()); });
+function restore_sign_in_view() {
+  if (!settings_panel) return;
+  settings_panel.remove(); settings_panel = null;
+  for (const child of by_id('sign_in').children) if (child !== back_button) child.hidden = false;
+  screen('profile');
+}
+back_button.addEventListener('click', () => {
+  if (busy || running || pending_request) return;
+  if (settings_panel) { restore_sign_in_view(); return; }
+  if (screen_history.length) screen(screen_history.pop());
+});
 window.addEventListener('keydown', event => { if (event.altKey && event.key === 'ArrowLeft' && screen_history.length) { event.preventDefault(); back_button.click(); } });
 async function save_workspace() {
   const data = await (await request('/local/workspace', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({workbook_id:selected_workbook.id,selection:by_id('selection').value,date:by_id('date_filter').value,date_column:'RequestedDate'}) })).json();
@@ -633,6 +645,7 @@ async function refresh_saved() {
 }
 by_id('change_credentials').addEventListener('click', async () => {
   if (busy || running || pending_request) return;
+  if (settings_panel) restore_sign_in_view();
   set_busy(true);
   try {
     await request('/local/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
@@ -646,10 +659,13 @@ by_id('change_credentials').addEventListener('click', async () => {
 });
 change_url_button.addEventListener('click', async () => {
   const current = (await request('/local/session').then(response => response.json())).jde_url || '';
-  by_id('sign_in').innerHTML = '<button id="settings_back" class="icon_button" type="button" aria-label="Go back">&#x2039;</button><h1>JDE URL</h1><form id="url_form"><label>JDE URL<input id="jde_url" required></label><button class="primary" type="submit">Save</button></form><p id="url_status" role="status"></p>';
-  by_id('jde_url').value = current;
-  by_id('settings_back').addEventListener('click', () => window.location.reload());
-  by_id('url_form').addEventListener('submit', async event => { event.preventDefault(); try { await request('/local/jde_url', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:by_id('jde_url').value.trim()})}); window.location.reload(); } catch(error) { by_id('url_status').textContent = error.message; } });
+  const sign_in = by_id('sign_in');
+  for (const child of sign_in.children) if (child !== back_button) child.hidden = true;
+  settings_panel = document.createElement('section'); settings_panel.className = 'settings_panel';
+  settings_panel.innerHTML = '<h1>JDE URL</h1><form id="url_form"><label>JDE URL<input id="jde_url" required></label><div class="settings_actions"><button id="cancel_url" type="button">Cancel</button><button class="primary" type="submit">Save URL</button></div><p id="url_status" class="settings_status" role="status"></p></form>';
+  sign_in.appendChild(settings_panel); by_id('jde_url').value = current;
+  by_id('cancel_url').addEventListener('click', restore_sign_in_view);
+  by_id('url_form').addEventListener('submit', async event => { event.preventDefault(); try { await request('/local/jde_url', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:by_id('jde_url').value.trim()})}); restore_sign_in_view(); by_id('login_status').textContent = 'JDE URL updated.'; } catch(error) { by_id('url_status').textContent = error.message; } });
   by_id('profile_menu').open = false; screen('profile');
 });
 by_id('return_to_run').addEventListener('click', () => {
@@ -671,9 +687,11 @@ function render_job(job) {
   output_job = job.id; output_status = job.status;
   by_id('run_status').textContent = running ? 'Running on this computer. Keep VPN connected. Do not close the application.' :
     job.status === 'completed' ? 'Workflow finished. Report submissions were acknowledged; background report completion is not verified.' :
+    job.status === 'aborted' ? 'Run aborted. Review the activity log and JDE before starting another run.' :
+    job.status === 'stopped' ? 'Run stopped at the selected process. Review the activity log before continuing.' :
     'Run ' + job.status + '. Some business actions may have been submitted. Review JDE before starting another run.';
   render_result_cards(job);
-  by_id('result_detail').textContent = job.detail || '';
+  by_id('result_detail').textContent = job.status === 'aborted' ? 'This run was aborted. Actions already shown in the activity log may have been submitted; review JDE before starting another run.' : job.detail || '';
   by_id('result_detail').hidden = !job.detail;
   by_id('view_run').hidden = false;
   by_id('execution_selection').textContent = 'Test numbers: ' + job.input.selection + ' | Started: ' + new Date(job.created_at).toLocaleString();
@@ -705,7 +723,7 @@ by_id('cancel_abort').addEventListener('click', () => abort_dialog.close());
 by_id('stop_form').addEventListener('submit', async event => {
   event.preventDefault(); if (!active_job) return;
   const after_step = Number(by_id('stop_step').value); stop_dialog.close();
-  try { await request('/local/runs/' + active_job.id + '/stop', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({after_step})}); by_id('run_status').textContent = 'Stop requested after ' + run_process_names[after_step - 1] + '.'; }
+  try { await request('/local/runs/' + active_job.id + '/stop', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({after_step})}); stop_notice.textContent = 'Stop point set: ' + run_process_names[after_step - 1] + '. The workflow will finish that process and then stop.'; stop_notice.hidden = false; by_id('run_status').textContent = 'Stop point saved. The workflow is continuing safely.'; }
   catch(error) { by_id('run_status').textContent = error.message; }
 });
 by_id('abort_form').addEventListener('submit', async event => {
@@ -853,7 +871,7 @@ async function initialize_local() {
     by_id('change_credentials').hidden = false;
     by_id('check_update').hidden = !health.build_identity && !window.otc_desktop;
     by_id('check_update').disabled = !window.otc_desktop;
-    if(window.otc_desktop) await check_updates(true);
+    // Do not block the workspace on the optional update check; the UI can become usable first.
     for(const id of ['nav_excel','nav_run']) by_id(id).hidden = false;
     const review = document.querySelector('section.review');
     by_id('run_review').appendChild(review);
@@ -874,6 +892,7 @@ async function initialize_local() {
     by_id('sign_in').hidden = signed_in;
     screen(signed_in ? 'excel' : 'profile');
     set_busy(false);
+    if(window.otc_desktop) setTimeout(() => { void check_updates(true); }, 0);
     by_id('review_to_run').hidden = false;
     setTimeout(watch_session, 1000);
     if (pending_request) {

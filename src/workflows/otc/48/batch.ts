@@ -12,8 +12,22 @@ import { FreightUpdatePage } from '../../../pages/otc/48/10_freight_update';
 import { FreightReportInputsPage, type FreightReportInputs } from '../../../pages/otc/48/11_allocate_freight_to_revenue_business_unit';
 import { SalesUpdatePage } from '../../../pages/otc/48/15_sales_update';
 import { run_freight_report_batch, run_invoice_report_batch } from './freight_reports';
+import { existsSync, readFileSync } from 'node:fs';
 
 type Step = <T>(name: string, action: () => Promise<T>) => Promise<T>;
+
+function stop_after_reached(process_no: number) {
+  const control_path = process.env.OTC48_RUN_CONTROL;
+  if (!control_path || !existsSync(control_path)) return;
+  try {
+    const control = JSON.parse(readFileSync(control_path, 'utf8')) as { after_step?: number };
+    if (typeof control.after_step === 'number' && Number.isInteger(control.after_step) && process_no > control.after_step) {
+      throw new Error(`Workflow stopped after process ${control.after_step}.`);
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Workflow stopped')) throw error;
+  }
+}
 
 /** Sequential cases within each process, with a barrier before the next process. */
 export async function run_case_stage<T>(cases: readonly T[], action: (entry: T, index: number) => Promise<void>) {
@@ -41,6 +55,7 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
     const sales = new SalesOrderEntryPage(page,
       async code => holds.queue_password_lookup(code, sales_data.header.branch_plant),
       requirement => holds.wait_for_lot(requirement), () => holds.wait_for_preparation());
+    stop_after_reached(2);
     await stage('02 - Sales Order Entry', async entry => {
       sales_data = entry.data;
       entry.order = await sales.enter_sales_order(entry.data, entry === cases[cases.length - 1]);
@@ -62,6 +77,7 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
       }
       return entry.order;
     });
+    stop_after_reached(3);
     if (cases.length > 1) {
       await step('03 - Wait for background order hold releases', async () => {
         const result = await release_queue;
@@ -75,25 +91,32 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
         holds.verify_released(entry.order!);
       });
     }
+    stop_after_reached(4);
     if (cases.length > 1) {
       await step('04 - Print acknowledgments using List of Values', async () => attach('04-print-acknowledgments',
         await new PrintAckPage(page).print_acknowledgments(cases.map(entry => entry.order!.order_number))));
     } else {
       await stage('04 - Print sales order acknowledgment', entry => new PrintAckPage(page).print_acknowledgment(entry.order!.order_number));
     }
+    stop_after_reached(5);
     await stage('05 - Build load', async entry => {
       entry.load = await new LoadBuildPage(page).build(entry.order!.order_number, entry.data.load_build);
       console.log('[Desktop result] ' + JSON.stringify({ test_no: entry.data.test_no, order_number: entry.order!.order_number, load_number: entry.load.load_number }));
       return entry.load;
     });
+    stop_after_reached(6);
     await stage('06 - Approve load', entry => new ApproveLoadPage(page).approve(entry.load!.load_number));
+    stop_after_reached(7);
     await stage('07 - Trailer and seal', entry => new TrailerSealPage(page).add(entry.load!.load_number, entry.trailer_seal));
     const pick_confirm = new PickConfirmPage(page);
+    stop_after_reached(8);
     await stage('08 - Pick Confirm', entry => pick_confirm.confirm(entry.order!.order_number,
       undefined, entry === cases[cases.length - 1]));
     const confirm_load = new ConfirmLoadPage(page);
+    stop_after_reached(9);
     await stage('09 - Confirm Load', entry => confirm_load.confirm(entry.load!.load_number,
       entry === cases[cases.length - 1]));
+    stop_after_reached(10);
     if (cases.length > 1) {
       await step('10 - Freight Update using load lists grouped by Ship To', async () => attach('10FreightUpdate',
         await new FreightUpdatePage(page).run_many(cases.map(entry => ({
@@ -114,8 +137,11 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
     } finally {
       await lookup.close();
     }
+    stop_after_reached(11);
     await attach('11-12-freight-reports', await run_freight_report_batch(page, secondary, freight_inputs, step));
+    stop_after_reached(13);
     await attach('13-14-invoice-reports', await run_invoice_report_batch(page, secondary, cases.map(c => c.order!.order_number), step));
+    stop_after_reached(15);
     if (cases.length > 1) {
       await step('15 - Sales Update using List of Values', async () => attach('15SalesUpdate',
         await new SalesUpdatePage(page).run_many(cases.map(entry => entry.order!.order_number))));
