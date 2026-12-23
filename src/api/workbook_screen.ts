@@ -30,6 +30,10 @@ export const workbook_css = `
 export const workbook_js = String.raw`
 'use strict';
 const by_id = id => document.getElementById(id);
+const back_button = document.createElement('button');
+back_button.id = 'back_button'; back_button.className = 'secondary'; back_button.textContent = '‹ Back'; back_button.setAttribute('aria-label', 'Go back');
+document.querySelector('header .navigation').prepend(back_button);
+by_id('change_credentials').textContent = 'Change credentials → Logout';
 document.querySelector('main').prepend(by_id('error_message'));
 document.querySelector('#run_panel .page_heading').append(by_id('back_to_excel'), by_id('view_run'));
 const excel_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -99,8 +103,11 @@ async function refresh_log() {
 }
 let configured = false;
 let source_path = '';
+const screen_history = [];
 function screen(name) {
   if(local_mode && !signed_in && !running && !pending_request && name !== 'profile') name = 'profile';
+  const current_screen = document.body.dataset.screen;
+  if (current_screen && current_screen !== name && screen_history[screen_history.length - 1] !== current_screen) screen_history.push(current_screen);
   document.body.dataset.screen = name;
   by_id('sign_in').hidden = name !== 'profile';
   by_id('workbook_setup').hidden = name === 'profile';
@@ -115,7 +122,10 @@ function screen(name) {
   }
   by_id('sign_in_notice').hidden = signed_in;
   window.scrollTo(0, 0);
+  back_button.disabled = !screen_history.length || busy || running || pending_request;
 }
+back_button.addEventListener('click', () => { if (busy || running || pending_request || !screen_history.length) return; screen(screen_history.pop()); });
+window.addEventListener('keydown', event => { if (event.altKey && event.key === 'ArrowLeft' && screen_history.length) { event.preventDefault(); back_button.click(); } });
 async function save_workspace() {
   const data = await (await request('/local/workspace', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({workbook_id:selected_workbook.id,selection:by_id('selection').value,date:by_id('date_filter').value,date_column:'RequestedDate'}) })).json();
   source_path = data.file_path; configured = true;
@@ -605,7 +615,7 @@ by_id('change_credentials').addEventListener('click', async () => {
   set_busy(true);
   try {
     await request('/local/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    verification_error = ''; session_revision++; signed_in = false; screen('profile');
+    verification_error = ''; session_revision++; signed_in = false; selected_workbook = null; source_path = ''; configured = false; workbook_sheets = []; active_sheet = ''; editor_workbook_id = ''; editor_edits.clear(); preview_valid = false; screen_history.length = 0; screen('profile');
     by_id('verification_status').textContent = 'Verify your JDE sign-in to continue.';
     set_profile('');
     by_id('jde_password').value = ''; by_id('login_status').textContent = 'Enter your new credentials and save. Sign-in is checked automatically before saved credentials are replaced.';

@@ -192,7 +192,11 @@ export function create_api(options: ApiOptions) {
       if (method === 'GET' && url.pathname === '/local/saved_credentials') return send_json(response, 200, await local.saved_status());
       if (method === 'POST' && url.pathname === '/local/login_saved') return send_json(response, 200, await local.login_saved());
       if (method === 'POST' && url.pathname === '/local/login') return send_json(response, 200, await local.login(await read_json(request)));
-      if (method === 'POST' && url.pathname === '/local/logout') return send_json(response, 200, local.logout());
+      if (method === 'POST' && url.pathname === '/local/logout') {
+        const result = local.logout();
+        try { unlinkSync(workspace_path); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+        return send_json(response, 200, result);
+      }
       const request_route = /^\/local\/requests\/([a-zA-Z0-9_-]{8,128})$/.exec(url.pathname);
       if (method === 'GET' && request_route) {
         const previous = store.find_request(request_route[1]);
