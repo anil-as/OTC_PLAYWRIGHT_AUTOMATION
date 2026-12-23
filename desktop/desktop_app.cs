@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("OTC Automation")]
-[assembly: System.Reflection.AssemblyVersion("0.4.13.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.14.0")]
 
 internal static class DesktopApp
 {
