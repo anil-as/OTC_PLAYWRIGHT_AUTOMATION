@@ -188,6 +188,11 @@ export function create_api(options: ApiOptions) {
       }
       if (method === 'POST' && url.pathname === '/local/prepare_close') return send_json(response, 200, local.prepare_close());
       if (method === 'GET' && url.pathname === '/local/session') return send_json(response, 200, local.status());
+      if (method === 'POST' && url.pathname === '/local/jde_url') {
+        const body = await read_json(request) as { url?: unknown };
+        if (typeof body.url !== 'string') throw new ApiError(400, 'invalid_jde_url', 'Enter a valid JDE URL.');
+        return send_json(response, 200, local.set_jde_url(body.url.trim()));
+      }
       if (method === 'POST' && url.pathname === '/local/verification') return send_json(response, 202, local.start_verification());
       if (method === 'GET' && url.pathname === '/local/saved_credentials') return send_json(response, 200, await local.saved_status());
       if (method === 'POST' && url.pathname === '/local/login_saved') return send_json(response, 200, await local.login_saved());

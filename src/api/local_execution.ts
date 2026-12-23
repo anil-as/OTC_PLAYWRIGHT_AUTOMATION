@@ -18,6 +18,7 @@ export interface LocalRunRequest {
   background?: boolean;
   on_verification?: (message: string) => void;
   on_summary?: (entry: LocalOutcome['summary'][number]) => void;
+  jde_url?: string;
 }
 export interface LocalOutcome { summary: { test_no: string; order_number: string; load_number: string }[] }
 export type LocalRunner = (request: LocalRunRequest) => Promise<LocalOutcome | void>;
@@ -97,6 +98,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
 
 /** One desktop owns credentials in memory and one operation at a time. Live work is never resumed or replayed. */
 export class LocalExecution {
+  private jde_url = jde_login_url;
   private credentials?: LocalCredentials;
   private task?: Promise<LocalOutcome | void>;
   private closing = false;
@@ -120,6 +122,7 @@ export class LocalExecution {
 
   /** Expose the verified account name for the local profile, never passwords or browser session state. */
   status() { return { authenticated: !!this.credentials, user_id: this.credentials?.user_id || '', busy: !!this.task,
+    jde_url: this.jde_url,
     verification: { checking: this.verification_checking, verified_at: this.verified_at ?? null,
       next_check_at: this.automatic_verification && this.verified_at !== undefined ? this.verified_at + this.verification_interval_ms : null,
       interval_minutes: 30, error: this.verification_error, message: this.verification_message } }; }
@@ -127,6 +130,14 @@ export class LocalExecution {
   /** Enable idle checks once per app session. Repeated calls never create overlapping or early logins. */
   start_verification() {
     if (!this.closing) { this.automatic_verification = true; void this.verify_if_due(); }
+    return this.status();
+  }
+
+  set_jde_url(value: string) {
+    let url: URL;
+    try { url = new URL(value); } catch { throw new ApiError(400, 'invalid_jde_url', 'Enter a valid JDE URL.'); }
+    if (!['http:', 'https:'].includes(url.protocol)) throw new ApiError(400, 'invalid_jde_url', 'JDE URL must use HTTP or HTTPS.');
+    this.jde_url = value;
     return this.status();
   }
 
@@ -161,7 +172,7 @@ export class LocalExecution {
     this.task = Promise.resolve().then(async () => {
       const credentials = this.credentials || await this.vault?.load();
       if (!credentials) { this.automatic_verification = false; return; }
-      await this.runner({ action: 'login', background: true, credentials, on_verification: message => { this.verification_message = message; }, output_directory: join(this.directory, 'live', randomUUID()) });
+      await this.runner({ action: 'login', background: true, credentials, jde_url: this.jde_url, on_verification: message => { this.verification_message = message; }, output_directory: join(this.directory, 'live', randomUUID()) });
       this.credentials = credentials;
       this.verified_at = this.now();
       this.verification_error = '';
@@ -196,7 +207,7 @@ export class LocalExecution {
     const credentials = { user_id: fields.user_id.trim(), password: fields.password };
     this.verification_checking = true;
     this.verification_message = 'Checking VPN connection…';
-    this.task = Promise.resolve().then(() => this.runner({ action: 'login', background: true, credentials, on_verification: message => { this.verification_message = message; }, output_directory: join(this.directory, 'live', randomUUID()) }));
+    this.task = Promise.resolve().then(() => this.runner({ action: 'login', background: true, credentials, jde_url: this.jde_url, on_verification: message => { this.verification_message = message; }, output_directory: join(this.directory, 'live', randomUUID()) }));
     try {
       await this.task;
       if (fields.remember === true) {
