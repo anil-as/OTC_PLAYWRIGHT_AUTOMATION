@@ -31,6 +31,7 @@ export const workbook_css = `
 @media(max-height:720px){main{top:84px}.intro .eyebrow,.page_heading .eyebrow{display:none}.intro p:last-child{display:none}.intro{margin-bottom:9px}h1{font-size:22px}.editor_toolbar{padding:8px 12px}#run_panel{padding:14px;gap:8px 15px}#run_panel>.page_heading p:last-child{display:none}.process_option{min-height:25px;padding:5px}.process_list{gap:4px 7px}#selected_processes>.hint{display:none}.readiness_details[open] .readiness_grid{margin:5px 0}.submission_guard>p{display:none}footer{font-size:8px}}
 `;
 
+/* Run-control styling is kept with the workbook UI bundle so the packaged desktop app has no external UI dependency. */
 export const workbook_js = String.raw`
 'use strict';
 const by_id = id => document.getElementById(id);
@@ -47,9 +48,17 @@ document.querySelector('main').prepend(by_id('error_message'));
 document.querySelector('#run_panel .page_heading').append(by_id('back_to_excel'), by_id('view_run'));
 const excel_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const runtime_field_requirements = ${JSON.stringify(runtime_field_requirements)};
-const stop_run = document.createElement('button'); stop_run.id = 'stop_run'; stop_run.className = 'secondary'; stop_run.textContent = 'Stop after step'; stop_run.hidden = true;
-const abort_run = document.createElement('button'); abort_run.id = 'abort_run'; abort_run.className = 'secondary'; abort_run.textContent = 'Abort'; abort_run.hidden = true;
-by_id('return_to_run').before(stop_run, abort_run);
+const run_process_names = ${JSON.stringify(['Sessions', 'Sales order entry', 'Release holds', 'Print acknowledgment', 'Build load', 'Approve load', 'Trailer and seal', 'Pick confirm', 'Confirm load', 'Freight update', 'Allocate freight to revenue business unit', 'Update preference on billable freight', 'Invoice edit', 'Print invoice domestic', 'Sales update'])};
+const run_controls = document.createElement('div'); run_controls.className = 'run_controls';
+const stop_run = document.createElement('button'); stop_run.id = 'stop_run'; stop_run.className = 'run_control stop_control'; stop_run.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16H7z"/></svg><span>Stop after process</span>'; stop_run.hidden = true;
+const abort_run = document.createElement('button'); abort_run.id = 'abort_run'; abort_run.className = 'run_control abort_control'; abort_run.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg><span>Abort run</span>'; abort_run.hidden = true;
+run_controls.append(stop_run, abort_run); by_id('return_to_run').before(run_controls);
+const run_control_style = document.createElement('style'); run_control_style.textContent = '.run_controls{display:flex;gap:8px;align-items:center;margin-bottom:6px}.run_control{display:inline-flex;align-items:center;gap:7px;min-height:34px;font-size:11px;font-weight:600}.run_control svg,.run_dialog_icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}.stop_control{color:var(--blue);background:#eef4fc;border-color:#cbdcf2}.abort_control{color:#a24032;background:#fff5f2;border-color:#f0c8bf}.run_dialog{width:430px;padding:26px;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 80px #1c325538}.run_dialog::backdrop{background:#14284666;backdrop-filter:blur(4px)}.run_dialog h2{font-size:18px;margin:13px 0 7px}.run_dialog p{font-size:12px;margin-bottom:18px}.run_dialog select{width:100%;min-height:42px}.run_dialog .dialog_actions{gap:8px}.run_dialog_icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center}.stop_icon{color:var(--blue);background:#eaf2fd}.abort_icon{color:#a24032;background:#fff0ec}.run_dialog .danger{color:white;background:#b54c3e;border-color:#b54c3e}'; document.head.appendChild(run_control_style);
+const stop_dialog = document.createElement('dialog'); stop_dialog.id = 'stop_dialog'; stop_dialog.className = 'run_dialog'; stop_dialog.setAttribute('aria-labelledby', 'stop_title');
+stop_dialog.innerHTML = '<form id="stop_form"><div class="run_dialog_icon stop_icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v16H7z"/></svg></div><h2 id="stop_title">Choose where to stop</h2><p>The workflow will finish the selected process, then stop safely.</p><label for="stop_step">Stop after</label><select id="stop_step" required></select><div class="dialog_actions"><button id="cancel_stop" type="button">Cancel</button><button class="primary" type="submit">Set stop point</button></div></form>';
+const abort_dialog = document.createElement('dialog'); abort_dialog.id = 'abort_dialog'; abort_dialog.className = 'run_dialog'; abort_dialog.setAttribute('aria-labelledby', 'abort_title');
+abort_dialog.innerHTML = '<form id="abort_form"><div class="run_dialog_icon abort_icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></div><h2 id="abort_title">Abort this run?</h2><p>The current JDE action may have an unknown outcome. Review JDE before starting another run.</p><div class="dialog_actions"><button id="cancel_abort" type="button">Keep running</button><button class="danger" type="submit">Abort run</button></div></form>';
+document.body.append(stop_dialog, abort_dialog);
 let selected_workbook = null;
 let busy = false;
 let local_mode = false;
@@ -678,13 +687,29 @@ function render_job(job) {
 }
 stop_run.addEventListener('click', async () => {
   if (!active_job) return;
-  const after_step = Number(window.prompt('Stop after process number (1-15):', String(active_job.completed_steps || 1)));
-  if (!Number.isInteger(after_step) || after_step < 1 || after_step > 15) return;
-  try { await request('/local/runs/' + active_job.id + '/stop', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({after_step})}); by_id('run_status').textContent = 'Stop requested after process ' + after_step + '.'; }
-  catch(error) { by_id('run_status').textContent = error.message; }
+  const current_step = Number(active_job.completed_steps || 0);
+  const stop_step = by_id('stop_step'); stop_step.replaceChildren();
+  run_process_names.forEach((name, index) => {
+    const option = document.createElement('option'); option.value = String(index + 1); option.textContent = name;
+    option.disabled = index + 1 <= current_step; stop_step.appendChild(option);
+  });
+  const first_available = [...stop_step.options].find(option => !option.disabled);
+  if (!first_available) { by_id('run_status').textContent = 'The workflow has no remaining process available to stop.'; return; }
+  stop_step.value = first_available.value; stop_dialog.showModal();
 });
 abort_run.addEventListener('click', async () => {
-  if (!active_job || !window.confirm('Are you sure you want to abort this run? The current JDE action may have an unknown outcome.')) return;
+  if (active_job) abort_dialog.showModal();
+});
+by_id('cancel_stop').addEventListener('click', () => stop_dialog.close());
+by_id('cancel_abort').addEventListener('click', () => abort_dialog.close());
+by_id('stop_form').addEventListener('submit', async event => {
+  event.preventDefault(); if (!active_job) return;
+  const after_step = Number(by_id('stop_step').value); stop_dialog.close();
+  try { await request('/local/runs/' + active_job.id + '/stop', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({after_step})}); by_id('run_status').textContent = 'Stop requested after ' + run_process_names[after_step - 1] + '.'; }
+  catch(error) { by_id('run_status').textContent = error.message; }
+});
+by_id('abort_form').addEventListener('submit', async event => {
+  event.preventDefault(); if (!active_job) return; abort_dialog.close();
   try { await request('/local/runs/' + active_job.id + '/abort', {method:'POST'}); by_id('run_status').textContent = 'Abort requested. Review JDE before starting another run.'; }
   catch(error) { by_id('run_status').textContent = error.message; }
 });

@@ -320,7 +320,12 @@ export class LocalExecution {
       job.result = { simulated: false, completed_cases: cases.length, report_completion_verified: false };
       this.store.update_job(job, 'Workflow finished with submission acknowledgements. Asynchronous report completion is not verified.');
     }, error => {
-      if (error instanceof LocalRunError) { job.summary = error.summary; job.detail = error.message; }
+      // Keep progress summaries already received from the reporter when a stop/abort
+      // interrupts the runner before it can write its final execution summary.
+      if (error instanceof LocalRunError) {
+        if (error.summary.length) job.summary = [...(job.summary || []).filter(row => !error.summary.some(entry => entry.test_no === row.test_no)), ...error.summary];
+        job.detail = error.message;
+      }
       job.status = this.abort_requested ? 'aborted' : error instanceof LocalRunError && error.message.startsWith('Workflow stopped') ? 'stopped' : 'failed';
       // A business failure does not establish that credentials are invalid. Keep the interval policy.
       this.store.update_job(job, 'Workflow stopped. Some actions may have been submitted; review JDE before another run. No action was automatically replayed.');
