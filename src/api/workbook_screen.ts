@@ -985,11 +985,12 @@ by_id('login_form').addEventListener('submit', async event => {
   }
   finally { stop_login_loading(); credentials.password = ''; by_id('sign_in_button').disabled = false; set_busy(false); }
 });
-async function refresh_saved() {
+async function refresh_saved(populate_user = true) {
   const saved = await (await request('/local/saved_credentials')).json();
   by_id('remember_credentials').disabled = !saved.storage_available;
   by_id('remember_credentials').checked = saved.storage_available;
-  if (saved.available) by_id('jde_user').value = saved.user_id;
+  // Credential changes start from the active account; a delayed settings read must not replace user input.
+  if (populate_user && saved.available) by_id('jde_user').value = saved.user_id;
   if (saved.error) by_id('login_status').textContent = saved.error;
   return saved;
 }
@@ -1007,7 +1008,7 @@ by_id('change_credentials').addEventListener('click', async () => {
     by_id('jde_user').value = by_id('profile_name').textContent;
     by_id('jde_password').value = '';
     by_id('login_status').textContent = 'Verify the replacement sign-in before saved credentials are changed.';
-    await refresh_saved();
+    await refresh_saved(false);
   } catch (error) { show_error(error.message); }
   finally { set_busy(false); }
 });

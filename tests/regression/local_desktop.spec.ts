@@ -214,11 +214,21 @@ test('changing JDE credentials can be cancelled without signing out, then saved 
   await expect(page.locator('#workbook_setup')).toBeVisible();
   expect((await (await page.request.get(local_service.url + '/local/session')).json()).authenticated).toBe(true);
   expect((await (await page.request.get(local_service.url + '/local/saved_credentials')).json()).user_id).toBe('initial_user');
+  let release_saved!: () => void;
+  const saved_gate = new Promise<void>(resolve => { release_saved = resolve; });
+  await page.route('**/local/saved_credentials', async route => {
+    await saved_gate;
+    await route.continue();
+  });
   await page.locator('#profile_menu summary').click();
   await page.locator('#change_credentials').click();
   await expect(page.locator('#sign_in')).toBeVisible();
   await page.locator('#jde_user').fill('replacement_user'); await page.locator('#jde_password').fill('fixture_password');
+  release_saved();
+  await expect(page.locator('#sign_in_button')).toBeEnabled();
+  await expect(page.locator('#jde_user')).toHaveValue('replacement_user');
   await page.locator('#sign_in_button').click(); await expect(page.locator('#workbook_setup')).toBeVisible();
+  expect((await (await page.request.get(local_service.url + '/local/saved_credentials')).json()).user_id).toBe('replacement_user');
   await page.reload(); await expect(page.locator('body')).toHaveAttribute('data-ready', 'true'); await expect(page.locator('#profile_menu')).toBeVisible();
   await page.locator('#profile_menu summary').click();
   await page.locator('#change_credentials').click();
