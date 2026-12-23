@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
 import { create_api } from '../../src/api/app';
 import { ApiError, sample_workbook } from '../../src/api/workbooks';
 
-const test = base.extend<{ local_service: { url: string; calls: string[]; finish: () => void; pause_checks: () => () => void; reject_checks: () => void; reject_vpn_checks: () => void; restore_checks: () => void } }>({
+const test = base.extend<{ local_service: { url: string; calls: string[]; finish: () => void; advance_process: (process_no: number) => void; pause_checks: () => () => void; reject_checks: () => void; reject_vpn_checks: () => void; restore_checks: () => void } }>({
   local_service: async ({ context }, use, test_info) => {
     const calls: string[] = [];
     let verification_gate: Promise<void> | undefined;
@@ -14,10 +14,11 @@ const test = base.extend<{ local_service: { url: string; calls: string[]; finish
     const pause_checks = () => { let release!: () => void; verification_gate = new Promise<void>(resolve => { release = resolve; }); return release; };
     let saved: { user_id: string; password: string } | undefined;
     let finish!: () => void;
+    let report_process: ((process_no: number) => void) | undefined;
     const finished = new Promise<void>(resolve => { finish = resolve; });
     const api = create_api({ data_directory: test_info.outputPath('local_service'), token: 'local-browser-fixture-not-a-real-token', credential_vault: { load: async () => saved, save: async value => { saved = { ...value }; }, clear: async () => { saved = undefined; } }, local_runner: async request => {
       calls.push(request.action);
-      if (request.action === 'workflow') { request.on_child?.({ kill: () => true } as ChildProcess); request.on_process?.(2); }
+      if (request.action === 'workflow') { request.on_child?.({ kill: () => true } as ChildProcess); report_process = request.on_process; request.on_process?.(2); }
       if(request.background) {
         await verification_gate;
         if(reject_vpn) throw new ApiError(503, 'vpn_unavailable', 'Unable to reach JDE after three connection retries.');
@@ -29,7 +30,7 @@ const test = base.extend<{ local_service: { url: string; calls: string[]; finish
     api.server.listen(0, '127.0.0.1'); await once(api.server, 'listening');
     const address = api.server.address();
     if (!address || typeof address === 'string') throw new Error('No local fixture address');
-    try { await use({ url: `http://127.0.0.1:${address.port}`, calls, finish, pause_checks, reject_checks: () => { reject_background = true; }, reject_vpn_checks: () => { reject_vpn = true; }, restore_checks: () => { reject_background = false; reject_vpn = false; } }); }
+    try { await use({ url: `http://127.0.0.1:${address.port}`, calls, finish, advance_process: process_no => report_process?.(process_no), pause_checks, reject_checks: () => { reject_background = true; }, reject_vpn_checks: () => { reject_vpn = true; }, restore_checks: () => { reject_background = false; reject_vpn = false; } }); }
     finally { finish(); try { await context.close(); } finally { await api.close(); } }
   },
 });
@@ -76,7 +77,13 @@ test('requires sign-in, previews Excel, guards stale selection and shows acknowl
   await expect(page.locator('#execution_panel #stop_picker')).toBeVisible();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.locator('#stop_step option[value="2"]')).toBeDisabled();
+  await page.locator('#stop_step').selectOption('3');
+  local_service.advance_process(3);
+  await expect(page.locator('#stop_step option[value="3"]')).toBeDisabled();
+  await expect(page.locator('#stop_step')).toHaveValue('');
+  await expect(page.locator('#set_stop_point')).toBeDisabled();
   await page.locator('#stop_step').selectOption('5');
+  await expect(page.locator('#set_stop_point')).toBeEnabled();
   await page.getByRole('button', { name: 'Set stop point' }).click();
   await expect(page.locator('#stop_picker')).toBeHidden();
   await expect(page.locator('#stop_notice')).toContainText('Build load');
@@ -701,6 +708,9 @@ test('workbook home edits validated snapshots and keeps the application shell wi
   await expect(page.locator('#sign_in')).toBeHidden();
   await page.getByLabel('Excel workbook', { exact: true }).setInputFiles({ name: 'fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: approved_workbook() });
   await expect(page.getByRole('tab', { name: 'Header', exact: true })).toBeVisible();
+  await expect(page.locator('#editor_status')).toHaveClass(/sr_only/);
+  await expect(page.locator('#selection_status')).toHaveClass(/sr_only/);
+  await expect(page.locator('#copy_selection,#paste_selection')).toHaveCount(0);
   const customer_po = page.getByRole('textbox', { name: 'Header E2 CustomerPO', exact: true });
   await page.getByRole('columnheader', { name: 'Select entire CustomerPO column', exact: true }).click();
   await expect(page.locator('#selection_status')).toHaveText('Column CustomerPO');

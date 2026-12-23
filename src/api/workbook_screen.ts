@@ -71,14 +71,11 @@ export const workbook_css = `
 .active_environment_toggle input:checked{background:var(--blue)}
 .active_environment_toggle input:checked::before{transform:translateX(16px)}
 .active_environment_toggle input:focus-visible{outline:3px solid #82a8e1;outline-offset:2px}
-.editor_toolbar>#selection_status{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--blue);font-size:10px}
-.editor_actions #copy_selection,.editor_actions #paste_selection{min-height:28px;padding:5px 9px;font-size:11px}
 #sheet_table th[data-select-all],#sheet_table th[data-select-row],#sheet_table th[data-select-column]{cursor:pointer;user-select:none}
 #sheet_table td.editor_selected{background:#e8f0fd}
 #sheet_table td.editor_selected input{background:#e8f0fd}
 #sheet_table th.editor_selected{background:var(--blue);color:white}
 @media(max-width:650px){.environment_url_row{grid-template-columns:1fr}.active_environment_toggle{justify-self:end}}
-@media(max-width:850px){.editor_toolbar>#selection_status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.editor_actions #copy_selection,.editor_actions #paste_selection{padding:5px 7px}}
 `;
 
 /* Run-control styling is kept with the workbook UI bundle so the packaged desktop app has no external UI dependency. */
@@ -97,14 +94,10 @@ const active_environment_badge = document.createElement('span');
 active_environment_badge.className = 'environment_badge'; active_environment_badge.hidden = true;
 document.querySelector('.navigation').prepend(active_environment_badge);
 by_id('sign_in_button').textContent = 'Sign in';
-const copy_selection_button = document.createElement('button');
-copy_selection_button.id = 'copy_selection'; copy_selection_button.type = 'button'; copy_selection_button.textContent = 'Copy'; copy_selection_button.title = 'Copy selected cells (Ctrl+C)';
-const paste_selection_button = document.createElement('button');
-paste_selection_button.id = 'paste_selection'; paste_selection_button.type = 'button'; paste_selection_button.textContent = 'Paste'; paste_selection_button.title = 'Paste cells (Ctrl+V)';
-by_id('discard_edits').before(copy_selection_button, paste_selection_button);
 const selection_status = document.createElement('span');
-selection_status.id = 'selection_status'; selection_status.setAttribute('role', 'status');
+selection_status.id = 'selection_status'; selection_status.className = 'sr_only'; selection_status.setAttribute('role', 'status');
 by_id('sheet_tabs').after(selection_status);
+by_id('editor_status').classList.add('sr_only');
 document.querySelector('main').prepend(by_id('error_message'));
 document.querySelector('#run_panel .page_heading').append(by_id('back_to_excel'), by_id('view_run'));
 const excel_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -119,7 +112,7 @@ const stop_notice = document.createElement('p'); stop_notice.id = 'stop_notice';
 const stop_dialog = document.createElement('div'); stop_dialog.id = 'stop_picker'; stop_dialog.className = 'stop_picker'; stop_dialog.hidden = true;
 stop_run.setAttribute('aria-controls', 'stop_picker'); stop_run.setAttribute('aria-expanded', 'false');
 function close_stop_picker() { stop_dialog.hidden = true; stop_run.setAttribute('aria-expanded', 'false'); }
-stop_dialog.innerHTML = '<form id="stop_form"><label for="stop_step">Stop after process</label><select id="stop_step" required></select><div class="dialog_actions"><button id="cancel_stop" type="button">Cancel</button><button class="primary" type="submit">Set stop point</button></div></form>';
+stop_dialog.innerHTML = '<form id="stop_form"><label for="stop_step">Stop after process</label><select id="stop_step" required></select><div class="dialog_actions"><button id="cancel_stop" type="button">Cancel</button><button id="set_stop_point" class="primary" type="submit">Set stop point</button></div></form>';
 const abort_dialog = document.createElement('dialog'); abort_dialog.id = 'abort_dialog'; abort_dialog.className = 'run_dialog'; abort_dialog.setAttribute('aria-labelledby', 'abort_title');
 abort_dialog.innerHTML = '<form id="abort_form"><h2 id="abort_title">Abort this run?</h2><p>The current JDE action may have an unknown outcome. Review JDE before starting another run.</p><div class="dialog_actions"><button id="cancel_abort" type="button">Keep running</button><button class="danger" type="submit">Abort run</button></div></form>';
 run_controls.after(stop_dialog); document.body.append(abort_dialog);
@@ -546,9 +539,6 @@ function update_editor_selection() {
     const last = cell_address(editor_selection.row_end, editor_selection.column_end);
     selection_status.textContent = first === last ? first : first + ':' + last;
   }
-  const locked = busy || running || background_checking || !!pending_request || !editor_is_active();
-  copy_selection_button.disabled = locked || !editor_selection;
-  paste_selection_button.disabled = locked || !editor_selection;
 }
 function table_target(target) {
   if(!target?.closest) return null;
@@ -653,6 +643,7 @@ function apply_pasted_cells(rows) {
     sheet.rows[update.row][update.column] = update.value;
     editor_edits.set(update.key,{sheet:active_sheet,cell:cell_address(update.row,update.column),value:update.value});
   }
+  show_error('');
   invalidate_run();
   const row_end = row_start + rows.length - 1;
   const column_end = column_start + Math.max(...rows.map(row => row.length)) - 1;
@@ -671,22 +662,7 @@ document.addEventListener('paste', event => {
   if(!editor_selection || !editor_is_active() || !editor_owns_clipboard_event(event) || !event.clipboardData) return;
   event.preventDefault();
   try { apply_pasted_cells(parse_tsv(event.clipboardData.getData('text/plain'))); }
-  catch(error) { selection_status.textContent = error.message; }
-});
-copy_selection_button.addEventListener('click', async () => {
-  if(!editor_selection) return;
-  const text = selected_clipboard_text();
-  try {
-    await navigator.clipboard.writeText(text);
-    selection_status.textContent = 'Copied selected cells';
-  } catch(error) { selection_status.textContent = 'Clipboard copy failed: ' + error.message; }
-});
-paste_selection_button.addEventListener('click', async () => {
-  if(!editor_selection) return;
-  try {
-    if(!navigator.clipboard?.readText) throw new Error('Clipboard access is unavailable. Use Ctrl+V instead.');
-    apply_pasted_cells(parse_tsv(await navigator.clipboard.readText()));
-  } catch(error) { selection_status.textContent = error.message; }
+  catch(error) { selection_status.textContent = error.message; show_error(error.message); }
 });
 async function load_editor() {
   if(!selected_workbook) return;
@@ -1074,6 +1050,17 @@ by_id('view_run').addEventListener('click', () => {
   if(busy || running || pending_request || !active_job) return;
   render_job(active_job);
 });
+function update_stop_options(job) {
+  const stop_step = by_id('stop_step');
+  for(const option of stop_step.options) {
+    const step = Number(option.value);
+    option.disabled = step <= Number(job.current_process || 0) || !!job.input.steps && !job.input.steps.includes(step);
+  }
+  if(stop_step.selectedOptions[0]?.disabled) stop_step.selectedIndex = -1;
+  const available = [...stop_step.options].filter(option => !option.disabled);
+  by_id('set_stop_point').disabled = !available.length || stop_step.selectedIndex < 0;
+  return available;
+}
 function render_job(job) {
   active_job = job;
   void refresh_log();
@@ -1082,7 +1069,7 @@ function render_job(job) {
   if (!running) close_stop_picker();
   stop_notice.hidden = !job.stop_after_step;
   stop_notice.textContent = job.stop_after_step ? (job.status === 'stopped' ? 'Stopped after: ' : 'Will stop after: ') + run_process_names[job.stop_after_step - 1] : '';
-  for (const option of by_id('stop_step').options) option.disabled = Number(option.value) <= (job.current_process || 0) || (job.input.steps && !job.input.steps.includes(Number(option.value)));
+  update_stop_options(job);
   if(output_job !== job.id || (!running && ['running','queued'].includes(output_status))) show_output('results');
   output_job = job.id; output_status = job.status;
   by_id('run_status').textContent = running ? 'Running on this computer. Keep VPN connected. Do not close the application.' :
@@ -1106,15 +1093,16 @@ function render_job(job) {
 stop_run.addEventListener('click', async () => {
   if (!active_job) return;
   if (!stop_dialog.hidden) { close_stop_picker(); return; }
-  const current_step = Number(active_job.current_process || 0);
   const stop_step = by_id('stop_step'); stop_step.replaceChildren();
   run_process_names.forEach((name, index) => {
     const option = document.createElement('option'); option.value = String(index + 1); option.textContent = name;
-    option.disabled = index + 1 <= current_step || (active_job.input.steps && !active_job.input.steps.includes(index + 1)); stop_step.appendChild(option);
+    stop_step.appendChild(option);
   });
-  const first_available = [...stop_step.options].find(option => !option.disabled);
+  const available = update_stop_options(active_job);
+  const first_available = available[0];
   if (!first_available) { by_id('run_status').textContent = 'The workflow has no remaining process available to stop.'; return; }
-  stop_step.value = first_available.value; stop_dialog.hidden = false; stop_run.setAttribute('aria-expanded', 'true'); stop_step.focus();
+  stop_step.value = first_available.value; update_stop_options(active_job);
+  stop_dialog.hidden = false; stop_run.setAttribute('aria-expanded', 'true'); stop_step.focus();
 });
 abort_run.addEventListener('click', async () => {
   if (active_job) abort_dialog.showModal();
@@ -1123,7 +1111,14 @@ by_id('cancel_stop').addEventListener('click', () => close_stop_picker());
 by_id('cancel_abort').addEventListener('click', () => abort_dialog.close());
 by_id('stop_form').addEventListener('submit', async event => {
   event.preventDefault(); if (!active_job) return;
-  const after_step = Number(by_id('stop_step').value); close_stop_picker();
+  const stop_step = by_id('stop_step');
+  const selected_option = stop_step.selectedOptions[0];
+  if(!selected_option || selected_option.disabled || Number(selected_option.value) <= Number(active_job.current_process || 0)) {
+    update_stop_options(active_job);
+    by_id('run_status').textContent = 'That process has already started. Select a future process.';
+    return;
+  }
+  const after_step = Number(selected_option.value); close_stop_picker();
   try { await request('/local/runs/' + active_job.id + '/stop', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({after_step})}); active_job.stop_after_step = after_step; stop_notice.textContent = 'Stop point set: ' + run_process_names[after_step - 1] + '. The workflow will finish that process and then stop.'; stop_notice.hidden = false; by_id('run_status').textContent = 'Stop point saved. The workflow is continuing safely.'; }
   catch(error) { by_id('run_status').textContent = error.message; }
 });
