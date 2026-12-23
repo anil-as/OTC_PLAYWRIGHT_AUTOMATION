@@ -195,10 +195,19 @@ export function create_api(options: ApiOptions) {
         if (!Number.isInteger(body.after_step) || Number(body.after_step) < 1 || Number(body.after_step) > 15) throw new ApiError(400, 'invalid_step', 'Choose a valid process step.');
         return send_json(response, 202, local.request_stop(run_control[1], Number(body.after_step)));
       }
+      if (method === 'POST' && url.pathname === '/local/jde_environments') {
+        const body = await read_json(request) as { urls?: unknown; environment?: unknown };
+        return send_json(response, 200, local.set_jde_urls(body.urls, body.environment));
+      }
+      if (method === 'POST' && url.pathname === '/local/jde_environment') {
+        const body = await read_json(request) as { environment?: unknown };
+        return send_json(response, 200, local.set_jde_environment(body.environment));
+      }
       if (method === 'POST' && url.pathname === '/local/jde_url') {
         const body = await read_json(request) as { url?: unknown };
         if (typeof body.url !== 'string') throw new ApiError(400, 'invalid_jde_url', 'Enter a valid JDE URL.');
-        return send_json(response, 200, local.set_jde_url(body.url.trim()));
+        const status = local.status();
+        return send_json(response, 200, local.set_jde_urls({ ...status.jde_urls, [status.jde_environment]: body.url }));
       }
       if (method === 'POST' && url.pathname === '/local/verification') return send_json(response, 202, local.start_verification());
       if (method === 'GET' && url.pathname === '/local/saved_credentials') return send_json(response, 200, await local.saved_status());

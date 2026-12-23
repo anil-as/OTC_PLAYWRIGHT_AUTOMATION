@@ -3,13 +3,14 @@ import { once } from 'node:events';
 import type { ChildProcess } from 'node:child_process';
 import * as XLSX from 'xlsx';
 import { create_api } from '../../src/api/app';
-import { sample_workbook } from '../../src/api/workbooks';
+import { ApiError, sample_workbook } from '../../src/api/workbooks';
 
-const test = base.extend<{ local_service: { url: string; calls: string[]; finish: () => void; pause_checks: () => () => void; reject_checks: () => void; restore_checks: () => void } }>({
+const test = base.extend<{ local_service: { url: string; calls: string[]; finish: () => void; pause_checks: () => () => void; reject_checks: () => void; reject_vpn_checks: () => void; restore_checks: () => void } }>({
   local_service: async ({ context }, use, test_info) => {
     const calls: string[] = [];
     let verification_gate: Promise<void> | undefined;
     let reject_background = false;
+    let reject_vpn = false;
     const pause_checks = () => { let release!: () => void; verification_gate = new Promise<void>(resolve => { release = resolve; }); return release; };
     let saved: { user_id: string; password: string } | undefined;
     let finish!: () => void;
@@ -17,14 +18,18 @@ const test = base.extend<{ local_service: { url: string; calls: string[]; finish
     const api = create_api({ data_directory: test_info.outputPath('local_service'), token: 'local-browser-fixture-not-a-real-token', credential_vault: { load: async () => saved, save: async value => { saved = { ...value }; }, clear: async () => { saved = undefined; } }, local_runner: async request => {
       calls.push(request.action);
       if (request.action === 'workflow') { request.on_child?.({ kill: () => true } as ChildProcess); request.on_process?.(2); }
-      if(request.background) { await verification_gate; if(reject_background) throw new Error('Fixture VPN disconnected'); }
+      if(request.background) {
+        await verification_gate;
+        if(reject_vpn) throw new ApiError(503, 'vpn_unavailable', 'Unable to reach JDE after three connection retries.');
+        if(reject_background) throw new Error('Fixture VPN disconnected');
+      }
       if (request.action === 'login' && request.credentials.password !== 'fixture_password') throw new Error('Rejected fixture login');
       if (request.action === 'workflow') { request.on_summary?.({test_no:'1',order_number:'12345',load_number:''}); request.on_activity?.('[Sales] Starting fixture order'); request.on_activity?.('fixture_password'); await finished; if(request.credentials.user_id === 'failing_user') throw new Error('Fixture workflow stopped'); return { summary: [{ test_no: '1', order_number: '12345', load_number: '9876' }] }; }
     } });
     api.server.listen(0, '127.0.0.1'); await once(api.server, 'listening');
     const address = api.server.address();
     if (!address || typeof address === 'string') throw new Error('No local fixture address');
-    try { await use({ url: `http://127.0.0.1:${address.port}`, calls, finish, pause_checks, reject_checks: () => { reject_background = true; }, restore_checks: () => { reject_background = false; } }); }
+    try { await use({ url: `http://127.0.0.1:${address.port}`, calls, finish, pause_checks, reject_checks: () => { reject_background = true; }, reject_vpn_checks: () => { reject_vpn = true; }, restore_checks: () => { reject_background = false; reject_vpn = false; } }); }
     finally { finish(); try { await context.close(); } finally { await api.close(); } }
   },
 });
@@ -177,16 +182,34 @@ test('an unreceived POST keeps its request key when the user explicitly sends it
 });
 
 
-test('saved sign-in and Change JDE credentials use the same setup screen after installation', async ({ page, local_service }) => {
+test('changing JDE credentials can be cancelled without signing out, then saved through the same screen', async ({ page, local_service }) => {
   await page.goto(local_service.url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('#sign_in')).toBeVisible();
   await page.locator('#jde_user').fill('initial_user'); await page.locator('#jde_password').fill('fixture_password');
   await page.locator('#remember_credentials').check(); await page.locator('#sign_in_button').click();
   await expect(page.locator('#workbook_setup')).toBeVisible();
+  await expect(page.locator('#profile_name')).toHaveText('initial_user');
+  await expect(page.locator('#profile_menu summary')).toHaveAccessibleName('Settings');
+  const account_box = await page.locator('#profile_name').boundingBox();
+  const settings_box = await page.locator('#profile_menu summary').boundingBox();
+  expect(settings_box!.x).toBeGreaterThan(account_box!.x + account_box!.width);
   await page.locator('#profile_menu summary').click();
   await page.locator('#change_credentials').click();
   await expect(page.locator('#sign_in')).toBeVisible(); await expect(page.locator('#jde_password')).toHaveValue('');
+  await expect(page.locator('#credential_heading')).toHaveText('Update your JDE sign-in');
+  await expect(page.locator('#back_button')).toBeEnabled();
+  const sign_in_box = await page.locator('#sign_in').boundingBox();
+  const main_box = await page.locator('main').boundingBox();
+  expect(sign_in_box!.width).toBeGreaterThan(main_box!.width * 0.95);
+  await page.locator('#back_button').click();
+  await expect(page.locator('#sign_in')).toBeHidden();
+  await expect(page.locator('#workbook_setup')).toBeVisible();
+  expect((await (await page.request.get(local_service.url + '/local/session')).json()).authenticated).toBe(true);
+  expect((await (await page.request.get(local_service.url + '/local/saved_credentials')).json()).user_id).toBe('initial_user');
+  await page.locator('#profile_menu summary').click();
+  await page.locator('#change_credentials').click();
+  await expect(page.locator('#sign_in')).toBeVisible();
   await page.locator('#jde_user').fill('replacement_user'); await page.locator('#jde_password').fill('fixture_password');
   await page.locator('#sign_in_button').click(); await expect(page.locator('#workbook_setup')).toBeVisible();
   await page.reload(); await expect(page.locator('body')).toHaveAttribute('data-ready', 'true'); await expect(page.locator('#profile_menu')).toBeVisible();
@@ -197,7 +220,85 @@ test('saved sign-in and Change JDE credentials use the same setup screen after i
   await page.locator('#jde_password').fill('fixture_password');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#workbook_setup')).toBeVisible();
+  await page.locator('#profile_menu summary').click();
+  await page.locator('#change_url').click();
+  await expect(page.locator('.settings_panel')).toBeVisible();
+  await expect(page.locator('#back_button')).toBeEnabled();
+  await page.locator('#back_button').click();
+  await expect(page.locator('.settings_panel')).toHaveCount(0);
+  await expect(page.locator('#sign_in')).toBeHidden();
+  await expect(page.locator('#workbook_setup')).toBeVisible();
   expect(await page.content()).not.toContain('fixture_password');
+});
+
+test('returns to the originating workspace when an active URL fails sign-in verification', async ({ page, local_service }) => {
+  const verification_error = 'JDE credential verification did not complete. Check your user ID and password, then verify again.';
+  await page.route('**/local/jde_environments', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      authenticated: false,
+      user_id: 'fixture_user',
+      jde_environment: 'PY',
+      jde_urls: { DV: '', PY: 'http://jde-testing.example.test/E1Menu.maf', PD: '' },
+      verification: { checking: false, error: verification_error, error_code: 'credentials_invalid' },
+    }),
+  }));
+  await page.goto(local_service.url);
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await page.locator('#jde_user').fill('fixture_user');
+  await page.locator('#jde_password').fill('fixture_password');
+  await page.locator('#sign_in_button').click();
+  await expect(page.locator('#workbook_setup')).toBeVisible();
+  await page.locator('#profile_menu summary').click();
+  await page.locator('#change_url').click();
+  await expect(page.locator('.settings_panel')).toBeVisible();
+  await page.locator('#jde_url_PY').fill('http://jde-testing.example.test/E1Menu.maf');
+  await page.locator('#active_PY').check();
+  await expect(page.locator('#url_status')).toContainText('PY is active.');
+  await page.locator('#back_button').click();
+  await expect(page.locator('#sign_in')).toBeHidden();
+  await expect(page.locator('#workbook_setup')).toBeVisible();
+  await expect(page.locator('#error_message')).toContainText(verification_error);
+});
+
+test('configures and switches persisted JDE environments with matching accent colors', async ({ page, local_service }) => {
+  await page.goto(local_service.url);
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('#jde_environment')).toHaveCount(0);
+  await expect(page.locator('.environment_badge')).toHaveText('DV');
+  await expect(page.locator('body')).toHaveAttribute('data-environment', 'DV');
+  await page.locator('#jde_user').fill('fixture_user');
+  await page.locator('#jde_password').fill('fixture_password');
+  await page.locator('#sign_in_button').click();
+  await expect(page.locator('#workbook_setup')).toBeVisible();
+  await page.locator('#profile_menu summary').click();
+  await page.locator('#change_url').click();
+  await page.locator('#jde_url_PY').fill('http://jde-testing.example.test/E1Menu.maf');
+  await page.locator('#jde_url_PD').fill('https://jde-production.example.test/E1Menu.maf');
+  await expect(page.locator('#active_PD')).toBeEnabled();
+  await page.locator('#active_PY').check();
+  await expect(page.locator('body')).toHaveAttribute('data-environment', 'PY');
+  await expect(page.locator('.environment_badge')).toHaveText('PY');
+  await expect.poll(() => local_service.calls.filter(action => action === 'login')).toHaveLength(2);
+  await expect.poll(async () => (await (await page.request.get(local_service.url + '/local/session')).json()).jde_url)
+    .toBe('http://jde-testing.example.test/E1Menu.maf');
+  await expect.poll(async () => (await (await page.request.get(local_service.url + '/local/session')).json()).verification.checking)
+    .toBe(false);
+  expect(await page.locator('body').evaluate(element => getComputedStyle(element).getPropertyValue('--blue').trim())).toBe('#274b80');
+  await page.locator('#active_PD').check();
+  await expect(page.locator('body')).toHaveAttribute('data-environment', 'PD');
+  await expect(page.locator('.environment_badge')).toHaveText('PD');
+  await expect.poll(() => local_service.calls.filter(action => action === 'login')).toHaveLength(3);
+  await expect.poll(async () => (await (await page.request.get(local_service.url + '/local/session')).json()).verification.checking)
+    .toBe(false);
+  await expect(page.locator('#verification_overlay')).toBeHidden();
+  expect(await page.locator('body').evaluate(element => getComputedStyle(element).getPropertyValue('--blue').trim())).toBe('#21804b');
+  await page.locator('#url_form').getByRole('button', { name: 'Save URLs' }).click();
+  await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('.environment_badge')).toHaveText('PD');
+  await expect(page.locator('body')).toHaveAttribute('data-environment', 'PD');
 });
 
  test('remembers Excel and opens the workbook home after reload with run and profile navigation', async ({ page, local_service }) => {
@@ -280,16 +381,10 @@ test('saved credentials restore automatically and every disabled Run explains wh
   await expect(page.locator('#session_readiness')).toHaveText('Sign-in verified');
   await page.locator('#profile_menu summary').click();
   await page.locator('#change_credentials').click();
-  await page.locator('#nav_run').click();
-  await expect(page.locator('#run_panel')).toBeHidden();
-  await expect(page.locator('#sign_in')).toBeVisible();
-  await expect(page.locator('#run_block_reason')).toContainText('Save your JDE sign-in');
-  await expect(page.locator('#run_workflow')).toBeDisabled();
-  await expect(page.locator('#run_workflow')).toHaveCSS('cursor','not-allowed');
-  await expect(page.getByRole('button', { name: /verify/i })).toHaveCount(0);
-  await page.locator('#jde_password').fill('fixture_password');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.locator('#back_button').click();
+  await expect(page.locator('#run_panel')).toBeVisible();
   await expect(page.locator('#session_readiness')).toHaveText('Sign-in verified');
+  expect((await (await page.request.get(local_service.url + '/local/session')).json()).authenticated).toBe(true);
   await expect(page.locator('#run_block_reason')).toContainText('Preview');
   await page.getByRole('button',{name:'Preview selection'}).click();
   await expect(page.locator('#run_block_reason')).toContainText('approval');
@@ -467,6 +562,18 @@ test('preparation and output panes fit the window and copy their complete conten
   expect(local_service.calls.filter(action => action === 'workflow')).toHaveLength(1);
 });
 
+test('identifies the failing request when local startup cannot restore the workspace', async ({ page, local_service }) => {
+  await page.route('**/local/workspace', route => route.fulfill({
+    status: 503,
+    contentType: 'application/json',
+    body: JSON.stringify({ error: { code: 'fixture_unavailable', message: 'Fixture workspace unavailable' } }),
+  }));
+  await page.goto(local_service.url);
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('#error_message')).toContainText('loading the saved workbook');
+  await expect(page.locator('#error_message')).toContainText('Fixture workspace unavailable');
+});
+
 test('saved sign-in restores automatically and a failed background check offers explicit recovery', async ({ page, local_service }) => {
   await page.goto(local_service.url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
@@ -511,6 +618,30 @@ test('saved sign-in restores automatically and a failed background check offers 
     await expect(page.locator('#verification_status')).not.toContainText('Check your user ID and password');
     expect(local_service.calls).toEqual(['login','login','login','login']);
   } finally { release(); }
+});
+
+test('startup VPN exhaustion requests desktop close without a generic startup alert', async ({ page, local_service }) => {
+  await page.addInitScript(() => {
+    const listeners = new Set<(event: any) => void>();
+    (window as any).otc_desktop = true;
+    (window as any).native_calls = [];
+    (window as any).chrome = { webview: {
+      addEventListener: (_: string, listener: any) => listeners.add(listener),
+      removeEventListener: (_: string, listener: any) => listeners.delete(listener),
+      postMessage: (message: any) => {
+        (window as any).native_calls.push(message.action);
+        queueMicrotask(() => { for (const listener of listeners) listener({ data: { id: message.id, data: null } }); });
+      },
+    } };
+  });
+  await page.goto(local_service.url);
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  expect((await page.request.post(local_service.url+'/local/login', { data: { user_id:'fixture_user', password:'fixture_password', remember:true } })).ok()).toBe(true);
+  expect((await page.request.post(local_service.url+'/local/logout', { data: {} })).ok()).toBe(true);
+  local_service.reject_vpn_checks();
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => (window as any).native_calls)).toContain('close_application');
+  await expect(page.locator('#error_message')).toBeHidden();
 });
 
 
@@ -571,6 +702,47 @@ test('workbook home edits validated snapshots and keeps the application shell wi
   await page.getByLabel('Excel workbook', { exact: true }).setInputFiles({ name: 'fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: approved_workbook() });
   await expect(page.getByRole('tab', { name: 'Header', exact: true })).toBeVisible();
   const customer_po = page.getByRole('textbox', { name: 'Header E2 CustomerPO', exact: true });
+  await page.getByRole('columnheader', { name: 'Select entire CustomerPO column', exact: true }).click();
+  await expect(page.locator('#selection_status')).toHaveText('Column CustomerPO');
+  const oversized_paste_prevented = await page.evaluate(() => {
+    const clipboard = new DataTransfer();
+    clipboard.setData('text/plain', Array(2001).fill('X').join('\t'));
+    const event = new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true });
+    document.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(oversized_paste_prevented).toBe(true);
+  await expect(page.locator('#selection_status')).toHaveText('Paste up to 2,000 cells at a time.');
+  await expect(page.locator('#save_edits')).toBeDisabled();
+  const paste_prevented = await page.evaluate(() => {
+    const clipboard = new DataTransfer();
+    clipboard.setData('text/plain', 'PASTED_PO_1\tPASTED_DATE_1\r\nPASTED_PO_2\tPASTED_DATE_2');
+    const event = new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true });
+    document.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(paste_prevented).toBe(true);
+  await expect(customer_po).toHaveValue('PASTED_PO_1');
+  await expect(page.getByRole('textbox', { name: 'Header F2 RequestedDate', exact: true })).toHaveValue('PASTED_DATE_1');
+  await expect(page.getByRole('textbox', { name: 'Header E3 CustomerPO', exact: true })).toHaveValue('PASTED_PO_2');
+  await expect(page.getByRole('textbox', { name: 'Header F3 RequestedDate', exact: true })).toHaveValue('PASTED_DATE_2');
+  await page.getByRole('rowheader', { name: 'Select entire row 2', exact: true }).click();
+  await expect(page.locator('#selection_status')).toHaveText('Rows 2-2');
+  const first_cell = await customer_po.boundingBox();
+  const second_cell = await page.getByRole('textbox', { name: 'Header F3 RequestedDate', exact: true }).boundingBox();
+  expect(first_cell && second_cell).toBeTruthy();
+  await page.mouse.move(first_cell!.x + 8, first_cell!.y + first_cell!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(second_cell!.x + 8, second_cell!.y + second_cell!.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('#selection_status')).toHaveText('E2:F3');
+  const copied_range = await page.evaluate(() => {
+    const clipboard = new DataTransfer();
+    const event = new ClipboardEvent('copy', { clipboardData: clipboard, bubbles: true, cancelable: true });
+    document.dispatchEvent(event);
+    return clipboard.getData('text/plain');
+  });
+  expect(copied_range).toBe('PASTED_PO_1\tPASTED_DATE_1\r\nPASTED_PO_2\tPASTED_DATE_2');
   await customer_po.fill('REVISED_PO');
   await expect(page.locator('#save_edits')).toBeEnabled();
   await page.locator('#save_edits').click();

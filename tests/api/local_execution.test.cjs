@@ -199,7 +199,7 @@ async function verification_fixture(t, runner, vault) {
   const local = new LocalExecution(store,workbooks,directory,runner,vault,() => now);
   t.after(async () => { await local.close(); store.close(); });
   const input = {workbook_id:workbooks.upload(approved_workbook(),'fixture.xlsx').id,selection:'1',date:'',date_column:'RequestedDate'};
-  return {local,input,store,advance: milliseconds => { now += milliseconds; }};
+  return {local,input,store,directory,workbooks,advance: milliseconds => { now += milliseconds; }};
 }
 async function settle_verification(local) {
   for(let i=0;i<100;i++) {
@@ -208,6 +208,29 @@ async function settle_verification(local) {
   }
   assert.fail('Fixture operation did not settle');
 }
+
+test('JDE environment URLs persist and the selected URL reaches login and workflow runners', async t => {
+  const calls = [];
+  const runner = async request => { calls.push(request); };
+  const {local,input,store,directory,workbooks} = await verification_fixture(t, runner);
+  assert.equal(local.status().jde_environment, 'DV');
+  assert.throws(() => local.set_jde_environment('PY'), /Set the PY URL/);
+  const urls = {DV:local.status().jde_url, PY:'http://jde-testing.example.test/E1Menu.maf', PD:'https://jde-production.example.test/E1Menu.maf'};
+  local.set_jde_urls(urls);
+  local.set_jde_environment('PY');
+  assert.equal(local.status().jde_url, urls.PY);
+  await local.login(credentials);
+  const started = local.create(input, 'jde_environment_workflow_001');
+  await settle_verification(local);
+  assert.equal(started.job.status, 'completed');
+  assert.deepEqual(calls.map(request => [request.action, request.jde_url]), [['login', urls.PY], ['workflow', urls.PY]]);
+
+  const {LocalExecution} = require('../../dist/api/local_execution');
+  const restored = new LocalExecution(store, workbooks, directory, runner);
+  assert.equal(restored.status().jde_environment, 'PY');
+  assert.deepEqual(restored.status().jde_urls, urls);
+  await restored.close();
+});
 
 test('background checks restore encrypted credentials, obey the interval and defer during workflows', async t => {
   const calls = [];

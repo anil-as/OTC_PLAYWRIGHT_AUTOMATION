@@ -11,6 +11,9 @@ import { jde_login_url } from '../config/jde';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export interface LocalCredentials { user_id: string; password: string }
+export type JdeEnvironment = 'DV' | 'PY' | 'PD';
+type JdeEnvironmentUrls = Record<JdeEnvironment, string>;
+const jde_environment_names: JdeEnvironment[] = ['DV', 'PY', 'PD'];
 export interface LocalRunRequest {
   action: 'login' | 'workflow'; credentials: LocalCredentials;
   output_directory: string; workbook_path?: string; input?: JobInput;
@@ -32,15 +35,16 @@ class LocalRunError extends Error {
 /** Launch only root-config login/workflow tags. Secrets go through the child's environment, never argv or files. */
 export const run_local_playwright = create_playwright_runner();
 
-/** URL injection is for a local test fixture only; the desktop API never accepts a target URL. */
+/** Tests may override the target; desktop requests use the locally configured active environment. */
 export function create_playwright_runner(login_url?: string): LocalRunner {
  return async request => {
+  const target_url = login_url || request.jde_url || jde_login_url;
   if (request.action === 'login') {
     // Only this read-only connection probe is retried; authentication is attempted once.
     for (let attempt = 0; attempt <= 3; attempt++) {
       request.on_verification?.(attempt ? `Checking VPN connection — retry ${attempt} of 3…` : 'Checking VPN connection…');
       try {
-        const response = await fetch(login_url || jde_login_url, { signal: AbortSignal.timeout(10000) });
+        const response = await fetch(target_url, { signal: AbortSignal.timeout(10000) });
         await response.body?.cancel();
         if (!response.ok) throw new Error('JDE endpoint unavailable');
         break;
@@ -70,7 +74,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
     OTC48_RUN_CONTROL: request.control_path || '',
     OTC48_TEST_DATE: request.input?.date || '', OTC48_TEST_DATE_COLUMN: request.input?.date_column || 'RequestedDate',
   });
-  if (login_url) environment.JDE_URL = login_url;
+  environment.JDE_URL = target_url;
   mkdirSync(request.output_directory, { recursive: true });
   const code = await new Promise<number | null>((resolve_run, reject) => {
     const child = spawn(process.execPath, [join(root, 'node_modules/playwright/cli.js'), 'test',
@@ -104,7 +108,9 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
 
 /** One desktop owns credentials in memory and one operation at a time. Live work is never resumed or replayed. */
 export class LocalExecution {
-  private jde_url = jde_login_url;
+  private readonly jde_settings_path: string;
+  private jde_environment: JdeEnvironment = 'DV';
+  private jde_urls: JdeEnvironmentUrls = { DV: jde_login_url, PY: '', PD: '' };
   private credentials?: LocalCredentials;
   private task?: Promise<LocalOutcome | void>;
   private active_child?: ChildProcess;
@@ -118,12 +124,15 @@ export class LocalExecution {
   private verified_at?: number;
   private deferred_verification_at?: number;
   private verification_error = '';
+  private verification_error_code = '';
   private verification_message = '';
   private readonly verification_interval_ms = 30 * 60 * 1000;
 
   constructor(private readonly store: ApiStore, private readonly workbooks: Workbooks,
     private readonly directory: string, private readonly runner: LocalRunner, private readonly vault?: CredentialVault,
     private readonly now: () => number = Date.now) {
+    this.jde_settings_path = join(directory, 'jde_environments.json');
+    this.load_jde_environments();
     for (const job of store.pending_jobs().filter(entry => entry.mode === 'live')) {
       job.status = 'interrupted';
       store.update_job(job, 'Desktop stopped during a live run. Business outcome requires review; this run will not be replayed.');
@@ -155,10 +164,10 @@ export class LocalExecution {
 
   /** Expose the verified account name for the local profile, never passwords or browser session state. */
   status() { return { authenticated: !!this.credentials, user_id: this.credentials?.user_id || '', busy: !!this.task,
-    jde_url: this.jde_url,
+    jde_url: this.jde_urls[this.jde_environment], jde_environment: this.jde_environment, jde_urls: { ...this.jde_urls },
     verification: { checking: this.verification_checking, verified_at: this.verified_at ?? null,
       next_check_at: this.automatic_verification && this.verified_at !== undefined ? this.verified_at + this.verification_interval_ms : null,
-      interval_minutes: 30, error: this.verification_error, message: this.verification_message } }; }
+      interval_minutes: 30, error: this.verification_error, error_code: this.verification_error_code, message: this.verification_message } }; }
 
   /** Enable idle checks once per app session. Repeated calls never create overlapping or early logins. */
   start_verification() {
@@ -166,12 +175,88 @@ export class LocalExecution {
     return this.status();
   }
 
-  set_jde_url(value: string) {
-    let url: URL;
-    try { url = new URL(value); } catch { throw new ApiError(400, 'invalid_jde_url', 'Enter a valid JDE URL.'); }
-    if (!['http:', 'https:'].includes(url.protocol)) throw new ApiError(400, 'invalid_jde_url', 'JDE URL must use HTTP or HTTPS.');
-    this.jde_url = value;
+  /** Save the three locally selected JDE URLs without changing the active environment. */
+  set_jde_urls(value: unknown, selected_environment?: unknown) {
+    if (this.task || this.closing) throw new ApiError(409, 'busy', 'Wait for the current operation to finish.');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ApiError(400, 'invalid_jde_urls', 'Provide URLs for DV, PY and PD.');
+    const fields = value as Record<string, unknown>;
+    if (Object.keys(fields).some(key => !jde_environment_names.includes(key as JdeEnvironment))) {
+      throw new ApiError(400, 'invalid_jde_urls', 'Only DV, PY and PD URLs are supported.');
+    }
+    const next_urls = {
+      DV: this.validate_jde_url(fields.DV, true),
+      PY: this.validate_jde_url(fields.PY, true),
+      PD: this.validate_jde_url(fields.PD, true),
+    };
+    let next_environment = this.jde_environment;
+    if (selected_environment !== undefined) {
+      if (typeof selected_environment !== 'string' || !jde_environment_names.includes(selected_environment as JdeEnvironment)) {
+        throw new ApiError(400, 'invalid_jde_environment', 'Choose DV, PY or PD.');
+      }
+      next_environment = selected_environment as JdeEnvironment;
+    }
+    if (!next_urls[next_environment]) {
+      throw new ApiError(400, 'invalid_jde_url', `Set the ${next_environment} URL before making it active.`);
+    }
+    const active_target_changed = next_environment !== this.jde_environment ||
+      this.jde_urls[next_environment] !== next_urls[next_environment];
+    this.persist_jde_environments(next_environment, next_urls);
+    this.jde_environment = next_environment;
+    this.jde_urls = next_urls;
+    if (active_target_changed) this.reverify_active_target();
     return this.status();
+  }
+
+  /** Select a configured environment and re-check the sign-in against its JDE URL. */
+  set_jde_environment(value: unknown) {
+    return this.set_jde_urls(this.jde_urls, value);
+  }
+
+  private validate_jde_url(value: unknown, allow_empty: boolean): string {
+    if (typeof value !== 'string') throw new ApiError(400, 'invalid_jde_url', 'Enter a valid HTTP or HTTPS JDE URL.');
+    const normalized = value.trim();
+    if (!normalized && allow_empty) return '';
+    let url: URL;
+    try { url = new URL(normalized); } catch { throw new ApiError(400, 'invalid_jde_url', 'Enter a valid HTTP or HTTPS JDE URL.'); }
+    if (!['http:', 'https:'].includes(url.protocol)) throw new ApiError(400, 'invalid_jde_url', 'JDE URL must use HTTP or HTTPS.');
+    return normalized;
+  }
+
+  private load_jde_environments() {
+    let stored: { environment?: unknown; urls?: unknown };
+    try { stored = JSON.parse(readFileSync(this.jde_settings_path, 'utf8')); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw error;
+    }
+    if (!stored || typeof stored !== 'object' || !stored.urls || typeof stored.urls !== 'object' || Array.isArray(stored.urls) ||
+      typeof stored.environment !== 'string' || !jde_environment_names.includes(stored.environment as JdeEnvironment)) {
+      throw new Error('Stored JDE environment settings are invalid. Review jde_environments.json before restarting.');
+    }
+    const urls = stored.urls as Record<string, unknown>;
+    this.jde_urls = {
+      DV: this.validate_jde_url(urls.DV, true),
+      PY: this.validate_jde_url(urls.PY, true),
+      PD: this.validate_jde_url(urls.PD, true),
+    };
+    this.jde_environment = stored.environment as JdeEnvironment;
+    if (!this.jde_urls[this.jde_environment]) throw new Error('The active JDE environment has no URL. Review jde_environments.json before restarting.');
+  }
+
+  private persist_jde_environments(environment: JdeEnvironment, urls: JdeEnvironmentUrls) {
+    const temporary_path = this.jde_settings_path + '.tmp';
+    writeFileSync(temporary_path, JSON.stringify({ environment, urls }), { mode: 0o600 });
+    renameSync(temporary_path, this.jde_settings_path);
+  }
+
+  private reverify_active_target() {
+    this.verified_at = undefined;
+    this.verification_error = '';
+    this.verification_error_code = '';
+    if (this.credentials || this.automatic_verification) {
+      this.automatic_verification = true;
+      void this.verify_if_due();
+    }
   }
 
   private schedule_verification(delay_ms?: number) {
@@ -201,19 +286,23 @@ export class LocalExecution {
     clearTimeout(this.verification_timer);
     this.verification_checking = true;
     this.verification_message = 'Checking VPN connection…';
+    this.verification_error = '';
+    this.verification_error_code = '';
     // Reserve the lock before reading the encrypted vault, so Run cannot race that asynchronous read.
     this.task = Promise.resolve().then(async () => {
       const credentials = this.credentials || await this.vault?.load();
       if (!credentials) { this.automatic_verification = false; return; }
-      await this.runner({ action: 'login', background: true, credentials, jde_url: this.jde_url, on_verification: message => { this.verification_message = message; }, output_directory: join(this.directory, 'live', randomUUID()) });
+      await this.runner({ action: 'login', background: true, credentials, jde_url: this.jde_urls[this.jde_environment], on_verification: message => { this.verification_message = message; }, output_directory: join(this.directory, 'live', randomUUID()) });
       this.credentials = credentials;
       this.verified_at = this.now();
       this.verification_error = '';
+      this.verification_error_code = '';
     });
     try { await this.task; }
     catch (error) {
       this.credentials = undefined;
       this.verification_error = error instanceof ApiError ? error.message : 'JDE credential verification did not complete. Check your user ID and password, then verify again.';
+      this.verification_error_code = error instanceof ApiError ? error.code : 'verification_failed';
       this.automatic_verification = false;
     } finally {
       this.task = undefined;
@@ -240,7 +329,9 @@ export class LocalExecution {
     const credentials = { user_id: fields.user_id.trim(), password: fields.password };
     this.verification_checking = true;
     this.verification_message = 'Checking VPN connection…';
-    this.task = Promise.resolve().then(() => this.runner({ action: 'login', background: true, credentials, jde_url: this.jde_url, on_verification: message => { this.verification_message = message; }, output_directory: join(this.directory, 'live', randomUUID()) }));
+    this.verification_error = '';
+    this.verification_error_code = '';
+    this.task = Promise.resolve().then(() => this.runner({ action: 'login', background: true, credentials, jde_url: this.jde_urls[this.jde_environment], on_verification: message => { this.verification_message = message; }, output_directory: join(this.directory, 'live', randomUUID()) }));
     try {
       await this.task;
       if (fields.remember === true) {
@@ -251,11 +342,13 @@ export class LocalExecution {
       this.credentials = credentials;
       this.verified_at = this.now();
       this.verification_error = '';
+      this.verification_error_code = '';
       this.automatic_verification = true;
     }
     catch (error) {
       this.automatic_verification = false;
       this.verification_error = error instanceof ApiError ? error.message : 'JDE sign-in did not complete. Check your credentials and try again.';
+      this.verification_error_code = error instanceof ApiError ? error.code : 'login_failed';
       if (error instanceof ApiError) throw error;
       throw new ApiError(422, 'login_failed', 'JDE sign-in did not complete. Check VPN, credentials and browser availability.');
     }
@@ -289,6 +382,8 @@ export class LocalExecution {
     if (this.task) throw new ApiError(409, 'busy', 'Wait for the current operation to finish.');
     this.credentials = undefined;
     this.automatic_verification = false;
+    this.verification_error = '';
+    this.verification_error_code = '';
     clearTimeout(this.verification_timer);
     return this.status();
   }
@@ -316,7 +411,7 @@ export class LocalExecution {
     let activity_count = 0;
     this.active_control_path = join(this.directory, 'live', `${job.id}.control`);
     this.active_job = job;
-    this.task = Promise.resolve().then(() => this.runner({ action: 'workflow', credentials, input, workbook_path, control_path: this.active_control_path,
+    this.task = Promise.resolve().then(() => this.runner({ action: 'workflow', credentials, input, workbook_path, control_path: this.active_control_path, jde_url: this.jde_urls[this.jde_environment],
       on_child: child => { this.active_child = child; },
       on_process: process_no => { job.current_process = Math.max(job.current_process || 0, process_no); this.store.update_job(job, `Process ${process_no} started.`); },
       on_summary: entry => {
