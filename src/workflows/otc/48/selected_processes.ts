@@ -21,13 +21,14 @@ import { existsSync, readFileSync } from 'node:fs';
 
 type Step = <T>(name: string, action: () => Promise<T>) => Promise<T>;
 
-function stop_after_reached(process: number) {
+function stop_after_reached(process_no: number) {
   const control_path = process.env.OTC48_RUN_CONTROL;
   if (!control_path || !existsSync(control_path)) return;
   try {
     const control = JSON.parse(readFileSync(control_path, 'utf8')) as { after_step?: number };
-    if (Number.isInteger(control.after_step) && process > control.after_step) {
-      throw new Error(`Workflow stopped after process ${control.after_step}.`);
+    const after_step = control.after_step;
+    if (typeof after_step === 'number' && Number.isInteger(after_step) && process_no > after_step) {
+      throw new Error(`Workflow stopped after process ${after_step}.`);
     }
   } catch (error) { if (error instanceof Error && error.message.startsWith('Workflow stopped')) throw error; }
 }
@@ -59,13 +60,13 @@ export async function run_selected_processes(page: Page, inputs: ReturnType<type
   try {
     if (holds) await holds.start(cases.map(entry => entry.data), true);
     else await new JdeSession(page).login();
-    for (const process of steps) {
-      stop_after_reached(process);
+    for (const process_no of steps) {
+      stop_after_reached(process_no);
       // The coordinated print operation performs Invoice Edit and waits for its acknowledgement.
-      if (process === 13 && steps.includes(14)) continue;
-      for (const entry of cases) await step(`${String(process).padStart(2, '0')} - ${process_names[process - 1]} / Test ${entry.data.test_no}`, async () => {
+      if (process_no === 13 && steps.includes(14)) continue;
+      for (const entry of cases) await step(`${String(process_no).padStart(2, '0')} - ${process_names[process_no - 1]} / Test ${entry.data.test_no}`, async () => {
         let result: unknown;
-        switch (process) {
+        switch (process_no) {
           case 2: {
             const sales = new SalesOrderEntryPage(page,
               async code => holds!.queue_password_lookup(code, entry.data.header.branch_plant),
@@ -112,7 +113,7 @@ export async function run_selected_processes(page: Page, inputs: ReturnType<type
           case 14: result = await run_invoice_reports(page, await secondary_page(), entry.order_number, step); break;
           case 15: result = await new SalesUpdatePage(page).run(entry.order_number); break;
         }
-        if (result !== undefined) await attach(`${entry.data.test_no}-process-${process}`, result);
+        if (result !== undefined) await attach(`${entry.data.test_no}-process-${process_no}`, result);
       });
     }
     if (holds) await holds.wait_for_passwords();
