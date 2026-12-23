@@ -47,6 +47,9 @@ document.querySelector('main').prepend(by_id('error_message'));
 document.querySelector('#run_panel .page_heading').append(by_id('back_to_excel'), by_id('view_run'));
 const excel_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const runtime_field_requirements = ${JSON.stringify(runtime_field_requirements)};
+const stop_run = document.createElement('button'); stop_run.id = 'stop_run'; stop_run.className = 'secondary'; stop_run.textContent = 'Stop after step'; stop_run.hidden = true;
+const abort_run = document.createElement('button'); abort_run.id = 'abort_run'; abort_run.className = 'secondary'; abort_run.textContent = 'Abort'; abort_run.hidden = true;
+by_id('return_to_run').before(stop_run, abort_run);
 let selected_workbook = null;
 let busy = false;
 let local_mode = false;
@@ -655,6 +658,7 @@ function render_job(job) {
   active_job = job;
   void refresh_log();
   running = job.status === 'running' || job.status === 'queued';
+  stop_run.hidden = !running; abort_run.hidden = !running;
   if(output_job !== job.id || (!running && ['running','queued'].includes(output_status))) show_output('results');
   output_job = job.id; output_status = job.status;
   by_id('run_status').textContent = running ? 'Running on this computer. Keep VPN connected. Do not close the application.' :
@@ -673,6 +677,18 @@ function render_job(job) {
   }
   set_busy(false);
 }
+stop_run.addEventListener('click', async () => {
+  if (!active_job) return;
+  const after_step = Number(window.prompt('Stop after process number (1-15):', String(active_job.completed_steps || 1)));
+  if (!Number.isInteger(after_step) || after_step < 1 || after_step > 15) return;
+  try { await request('/local/runs/' + active_job.id + '/stop', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({after_step})}); by_id('run_status').textContent = 'Stop requested after process ' + after_step + '.'; }
+  catch(error) { by_id('run_status').textContent = error.message; }
+});
+abort_run.addEventListener('click', async () => {
+  if (!active_job || !window.confirm('Are you sure you want to abort this run? The current JDE action may have an unknown outcome.')) return;
+  try { await request('/local/runs/' + active_job.id + '/abort', {method:'POST'}); by_id('run_status').textContent = 'Abort requested. Review JDE before starting another run.'; }
+  catch(error) { by_id('run_status').textContent = error.message; }
+});
 async function poll_job() {
   if (!active_job || !running) return;
   try {

@@ -188,6 +188,13 @@ export function create_api(options: ApiOptions) {
       }
       if (method === 'POST' && url.pathname === '/local/prepare_close') return send_json(response, 200, local.prepare_close());
       if (method === 'GET' && url.pathname === '/local/session') return send_json(response, 200, local.status());
+      const run_control = /^\/local\/runs\/([0-9a-f-]{36})\/(stop|abort)$/.exec(url.pathname);
+      if (method === 'POST' && run_control) {
+        if (run_control[2] === 'abort') return send_json(response, 202, local.request_abort());
+        const body = await read_json(request) as { after_step?: unknown };
+        if (!Number.isInteger(body.after_step) || Number(body.after_step) < 1 || Number(body.after_step) > 15) throw new ApiError(400, 'invalid_step', 'Choose a valid process step.');
+        return send_json(response, 202, local.request_stop(run_control[1], Number(body.after_step)));
+      }
       if (method === 'POST' && url.pathname === '/local/jde_url') {
         const body = await read_json(request) as { url?: unknown };
         if (typeof body.url !== 'string') throw new ApiError(400, 'invalid_jde_url', 'Enter a valid JDE URL.');

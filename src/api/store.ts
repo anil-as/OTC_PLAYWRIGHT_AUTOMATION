@@ -16,7 +16,7 @@ export interface JobInput extends RunSelection {
   date: string;
   date_column: string;
 }
-export type JobStatus = 'queued' | 'running' | 'completed' | 'cancelled' | 'interrupted' | 'failed';
+export type JobStatus = 'queued' | 'running' | 'completed' | 'cancelled' | 'interrupted' | 'failed' | 'stopped' | 'aborted';
 export interface JobRecord {
   id: string;
   mode: 'simulation' | 'live';

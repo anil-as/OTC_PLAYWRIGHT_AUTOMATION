@@ -60,7 +60,7 @@ try {
     }
 } finally { $archive.Dispose() }
 $manifest = @{
-    version = '0.4.14'; payload_sha256 = (Get-FileHash -LiteralPath $payload_path -Algorithm SHA256).Hash.ToLowerInvariant()
+    version = '0.4.15'; payload_sha256 = (Get-FileHash -LiteralPath $payload_path -Algorithm SHA256).Hash.ToLowerInvariant()
     web_view_sha256 = (Get-FileHash -LiteralPath $web_view_setup -Algorithm SHA256).Hash.ToLowerInvariant(); components = $components
 }
 $manifest_path = Join-Path $cache_directory 'setup_manifest.json'

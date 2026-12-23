@@ -16,9 +16,21 @@ import { InvoiceEditPage } from '../../../pages/otc/48/13_invoice_edit';
 import { UpdatePreferenceOnBillableFreightPage } from '../../../pages/otc/48/12_update_preference_on_billable_freight';
 import { JdeSession } from '../../../common/session';
 import { process_names, validate_runtime_inputs, type RunSelection } from './run_selection';
+import { existsSync, readFileSync } from 'node:fs';
 
 
 type Step = <T>(name: string, action: () => Promise<T>) => Promise<T>;
+
+function stop_after_reached(process: number) {
+  const control_path = process.env.OTC48_RUN_CONTROL;
+  if (!control_path || !existsSync(control_path)) return;
+  try {
+    const control = JSON.parse(readFileSync(control_path, 'utf8')) as { after_step?: number };
+    if (Number.isInteger(control.after_step) && process > control.after_step) {
+      throw new Error(`Workflow stopped after process ${control.after_step}.`);
+    }
+  } catch (error) { if (error instanceof Error && error.message.startsWith('Workflow stopped')) throw error; }
+}
 
 /** Execute only approved processes for all selected cases. Sessions are owned here and never replay submissions. */
 export async function run_selected_processes(page: Page, inputs: ReturnType<typeof read_workflow_test_cases>, selection: RunSelection,
@@ -48,6 +60,7 @@ export async function run_selected_processes(page: Page, inputs: ReturnType<type
     if (holds) await holds.start(cases.map(entry => entry.data), true);
     else await new JdeSession(page).login();
     for (const process of steps) {
+      stop_after_reached(process);
       // The coordinated print operation performs Invoice Edit and waits for its acknowledgement.
       if (process === 13 && steps.includes(14)) continue;
       for (const entry of cases) await step(`${String(process).padStart(2, '0')} - ${process_names[process - 1]} / Test ${entry.data.test_no}`, async () => {

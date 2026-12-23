@@ -1,8 +1,8 @@
 import { validate_runtime_inputs } from '../workflows/otc/48/run_selection';
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
 import { resolve, join } from 'node:path';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { ApiStore, type JobInput, type JobRecord } from './store';
 import type { CredentialVault } from './credential_vault';
@@ -18,6 +18,8 @@ export interface LocalRunRequest {
   background?: boolean;
   on_verification?: (message: string) => void;
   on_summary?: (entry: LocalOutcome['summary'][number]) => void;
+  control_path?: string;
+  on_child?: (child: ChildProcess) => void;
   jde_url?: string;
 }
 export interface LocalOutcome { summary: { test_no: string; order_number: string; load_number: string }[] }
@@ -64,6 +66,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
     PLAYWRIGHT_BROWSERS_PATH: join(root, 'browser_runtime'), PLAYWRIGHT_NO_COPY_PROMPT: '1',
     OTC48_RUN_SELECTION: request.input?.steps ? JSON.stringify({ steps: request.input.steps, runtime_inputs: request.input.runtime_inputs }) : '',
     OTC48_EXCEL_FILE: request.workbook_path || '', OTC48_TEST_NOS: request.input?.selection || 'all',
+    OTC48_RUN_CONTROL: request.control_path || '',
     OTC48_TEST_DATE: request.input?.date || '', OTC48_TEST_DATE_COLUMN: request.input?.date_column || 'RequestedDate',
   });
   if (login_url) environment.JDE_URL = login_url;
@@ -74,6 +77,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
       '--workers=1', '--retries=0', '--trace=off', '--reporter', join(root, 'scripts/local_reporter.cjs')], {
       cwd: root, env: environment, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
     });
+    request.on_child?.(child);
     const lines = createInterface({ input: child.stdout! });
     lines.on('line', line => {
       if (line.length > 16000) return;
@@ -101,6 +105,9 @@ export class LocalExecution {
   private jde_url = jde_login_url;
   private credentials?: LocalCredentials;
   private task?: Promise<LocalOutcome | void>;
+  private active_child?: ChildProcess;
+  private active_control_path?: string;
+  private abort_requested = false;
   private closing = false;
   private verification_timer?: ReturnType<typeof setTimeout>;
   private automatic_verification = false;
@@ -118,6 +125,19 @@ export class LocalExecution {
       job.status = 'interrupted';
       store.update_job(job, 'Desktop stopped during a live run. Business outcome requires review; this run will not be replayed.');
     }
+  }
+
+  request_stop(job_id: string, after_step: number) {
+    if (!this.active_child || !this.active_control_path) throw new ApiError(409, 'not_running', 'No workflow is currently running.');
+    writeFileSync(this.active_control_path, JSON.stringify({ job_id, after_step }), { mode: 0o600 });
+    return { requested: true, after_step };
+  }
+
+  request_abort() {
+    if (!this.active_child) throw new ApiError(409, 'not_running', 'No workflow is currently running.');
+    this.abort_requested = true;
+    this.active_child.kill();
+    return { requested: true };
   }
 
   /** Expose the verified account name for the local profile, never passwords or browser session state. */
@@ -281,7 +301,9 @@ export class LocalExecution {
     this.store.update_job(job, 'Local JDE workflow started. Keep VPN connected and this application open.');
     const credentials = this.credentials;
     let activity_count = 0;
-    this.task = Promise.resolve().then(() => this.runner({ action: 'workflow', credentials, input, workbook_path,
+    this.active_control_path = join(this.directory, 'live', `${job.id}.control`);
+    this.task = Promise.resolve().then(() => this.runner({ action: 'workflow', credentials, input, workbook_path, control_path: this.active_control_path,
+      on_child: child => { this.active_child = child; },
       on_summary: entry => {
         job.summary = [...(job.summary || []).filter(row => row.test_no !== entry.test_no), entry];
         this.store.update_job(job, 'Generated order/load results updated.');
@@ -299,10 +321,10 @@ export class LocalExecution {
       this.store.update_job(job, 'Workflow finished with submission acknowledgements. Asynchronous report completion is not verified.');
     }, error => {
       if (error instanceof LocalRunError) { job.summary = error.summary; job.detail = error.message; }
-      job.status = 'failed';
+      job.status = this.abort_requested ? 'aborted' : error instanceof LocalRunError && error.message.startsWith('Workflow stopped') ? 'stopped' : 'failed';
       // A business failure does not establish that credentials are invalid. Keep the interval policy.
       this.store.update_job(job, 'Workflow stopped. Some actions may have been submitted; review JDE before another run. No action was automatically replayed.');
-    }).finally(() => { this.task = undefined; this.schedule_verification(); });
+    }).finally(() => { this.task = undefined; this.active_child = undefined; this.abort_requested = false; if (this.active_control_path) { try { unlinkSync(this.active_control_path); } catch {} this.active_control_path = undefined; } this.schedule_verification(); });
     return { job, replayed: false };
   }
 
