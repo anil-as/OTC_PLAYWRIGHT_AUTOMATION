@@ -204,6 +204,8 @@ for (const scenario of ['existing-default', 'add-error']) {
 }
 
 test('groups Freight Update by Ship To and allocation by identical flags/type', async ({ page }) => {
+  // Four sequential report submissions need a batch budget; individual action limits stay unchanged.
+  test.setTimeout(120_000);
   const frame = await reports(page);
   await new FreightUpdatePage(page).run_many([
     { ship_to: '10', load_number: '1' }, { ship_to: '20', load_number: '2' }, { ship_to: '10', load_number: '3' },
