@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("OTC Automation")]
-[assembly: System.Reflection.AssemblyVersion("0.4.15.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.14.0")]
 
 internal static class DesktopApp
 {
@@ -80,6 +80,7 @@ internal sealed class DesktopWindow : Form
         layout.Controls.Add(new Label { Text = "Connect your VPN before signing in. Automation runs on this computer.", AutoSize = true, Margin = new Padding(0, 28, 0, 0) });
         connection_panel.Controls.Add(layout);
         Controls.Add(connection_panel);
+        connection_panel.Visible = false;
         Shown += async (sender, args) => await connect();
         FormClosing += check_close;
         FormClosed += (sender, args) => {
