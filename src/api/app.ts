@@ -194,7 +194,9 @@ export function create_api(options: ApiOptions) {
       if (method === 'POST' && url.pathname === '/local/login') return send_json(response, 200, await local.login(await read_json(request)));
       if (method === 'POST' && url.pathname === '/local/logout') {
         const result = local.logout();
-        try { unlinkSync(workspace_path); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+        if (url.searchParams.get('clear_workspace') === '1') {
+          try { unlinkSync(workspace_path); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+        }
         return send_json(response, 200, result);
       }
       const request_route = /^\/local\/requests\/([a-zA-Z0-9_-]{8,128})$/.exec(url.pathname);
