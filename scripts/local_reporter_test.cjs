@@ -2,6 +2,18 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const LocalReporter = require('./local_reporter.cjs');
 
+test('process progress is a structured event even when its line arrives in chunks', () => {
+  const original_write = process.stdout.write;
+  const output = [];
+  process.stdout.write = chunk => { output.push(String(chunk)); return true; };
+  try {
+    const reporter = new LocalReporter();
+    reporter.onStdOut(Buffer.from('[Desktop pro'));
+    reporter.onStdOut(Buffer.from('cess] 5\n'));
+  } finally { process.stdout.write = original_write; }
+  assert.deepEqual(output.map(line => JSON.parse(line)), [{ current_process: 5 }]);
+});
+
 test('activity streams complete lines and redacts split credentials and terminal controls', () => {
   const previous_password = process.env.JDE_PASSWORD;
   const previous_user = process.env.JDE_USER_ID;

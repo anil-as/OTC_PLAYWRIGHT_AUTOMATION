@@ -11,27 +11,17 @@ import { ConfirmLoadPage } from '../../../pages/otc/48/09_confirm_load';
 import { FreightUpdatePage } from '../../../pages/otc/48/10_freight_update';
 import { FreightReportInputsPage, AllocateFreightToRevenueBusinessUnitPage } from '../../../pages/otc/48/11_allocate_freight_to_revenue_business_unit';
 import { SalesUpdatePage } from '../../../pages/otc/48/15_sales_update';
-import { run_invoice_reports } from './freight_reports';
+import { PrintInvoiceDomesticPage } from '../../../pages/otc/48/14_print_invoice_domestic';
 import { InvoiceEditPage } from '../../../pages/otc/48/13_invoice_edit';
 import { UpdatePreferenceOnBillableFreightPage } from '../../../pages/otc/48/12_update_preference_on_billable_freight';
 import { JdeSession } from '../../../common/session';
 import { process_names, validate_runtime_inputs, type RunSelection } from './run_selection';
-import { existsSync, readFileSync } from 'node:fs';
+import { stop_after_reached } from './run_control';
+import { run_invoice_report_batch } from './freight_reports';
 
 
 type Step = <T>(name: string, action: () => Promise<T>) => Promise<T>;
 
-function stop_after_reached(process_no: number) {
-  const control_path = process.env.OTC48_RUN_CONTROL;
-  if (!control_path || !existsSync(control_path)) return;
-  try {
-    const control = JSON.parse(readFileSync(control_path, 'utf8')) as { after_step?: number };
-    const after_step = control.after_step;
-    if (typeof after_step === 'number' && Number.isInteger(after_step) && process_no > after_step) {
-      throw new Error(`Workflow stopped after process ${after_step}.`);
-    }
-  } catch (error) { if (error instanceof Error && error.message.startsWith('Workflow stopped')) throw error; }
-}
 
 /** Execute only approved processes for all selected cases. Sessions are owned here and never replay submissions. */
 export async function run_selected_processes(page: Page, inputs: ReturnType<typeof read_workflow_test_cases>, selection: RunSelection,
@@ -58,12 +48,17 @@ export async function run_selected_processes(page: Page, inputs: ReturnType<type
   };
   let failure: unknown;
   try {
+    stop_after_reached(1);
     if (holds) await holds.start(cases.map(entry => entry.data), true);
     else await new JdeSession(page).login();
     for (const process_no of steps) {
+      if (process_no === 14 && steps.includes(13)) continue;
       stop_after_reached(process_no);
-      // The coordinated print operation performs Invoice Edit and waits for its acknowledgement.
-      if (process_no === 13 && steps.includes(14)) continue;
+      if (process_no === 13 && steps.includes(14)) {
+        // Preserve concurrent preparation, but gate printing after every edit and the stop boundary.
+        await attach('13-14-invoice-reports', await run_invoice_report_batch(page, await secondary_page(), cases.map(entry => entry.order_number), step));
+        continue;
+      }
       for (const entry of cases) await step(`${String(process_no).padStart(2, '0')} - ${process_names[process_no - 1]} / Test ${entry.data.test_no}`, async () => {
         let result: unknown;
         switch (process_no) {
@@ -110,12 +105,13 @@ export async function run_selected_processes(page: Page, inputs: ReturnType<type
           }
           case 12: result = await new UpdatePreferenceOnBillableFreightPage(await secondary_page()).run(entry.order_number); break;
           case 13: result = await new InvoiceEditPage(await secondary_page()).run(entry.order_number); break;
-          case 14: result = await run_invoice_reports(page, await secondary_page(), entry.order_number, step); break;
+          case 14: result = await new PrintInvoiceDomesticPage(page).run(entry.order_number); break;
           case 15: result = await new SalesUpdatePage(page).run(entry.order_number); break;
         }
         if (result !== undefined) await attach(`${entry.data.test_no}-process-${process_no}`, result);
       });
     }
+    stop_after_reached(16);
     if (holds) await holds.wait_for_passwords();
   } catch (error) { failure = error; throw error; }
   finally {

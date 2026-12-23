@@ -1,5 +1,6 @@
 import { test as base, expect } from '@playwright/test';
 import { once } from 'node:events';
+import type { ChildProcess } from 'node:child_process';
 import * as XLSX from 'xlsx';
 import { create_api } from '../../src/api/app';
 import { sample_workbook } from '../../src/api/workbooks';
@@ -15,6 +16,7 @@ const test = base.extend<{ local_service: { url: string; calls: string[]; finish
     const finished = new Promise<void>(resolve => { finish = resolve; });
     const api = create_api({ data_directory: test_info.outputPath('local_service'), token: 'local-browser-fixture-not-a-real-token', credential_vault: { load: async () => saved, save: async value => { saved = { ...value }; }, clear: async () => { saved = undefined; } }, local_runner: async request => {
       calls.push(request.action);
+      if (request.action === 'workflow') { request.on_child?.({ kill: () => true } as ChildProcess); request.on_process?.(2); }
       if(request.background) { await verification_gate; if(reject_background) throw new Error('Fixture VPN disconnected'); }
       if (request.action === 'login' && request.credentials.password !== 'fixture_password') throw new Error('Rejected fixture login');
       if (request.action === 'workflow') { request.on_summary?.({test_no:'1',order_number:'12345',load_number:''}); request.on_activity?.('[Sales] Starting fixture order'); request.on_activity?.('fixture_password'); await finished; if(request.credentials.user_id === 'failing_user') throw new Error('Fixture workflow stopped'); return { summary: [{ test_no: '1', order_number: '12345', load_number: '9876' }] }; }
@@ -62,6 +64,21 @@ test('requires sign-in, previews Excel, guards stale selection and shows acknowl
   await page.locator('#confirm_live').check();
   await page.locator('#run_workflow').click();
   await expect(page.locator('#run_status')).toContainText('Running on this computer');
+  await expect(page.locator('#stop_run')).toHaveText('Stop');
+  expect((await page.locator('#stop_run').boundingBox())!.height).toBeLessThan(45);
+  await expect(page.locator('#stop_run svg')).toHaveCount(0);
+  await page.locator('#stop_run').click();
+  await expect(page.locator('#execution_panel #stop_picker')).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('#stop_step option[value="2"]')).toBeDisabled();
+  await page.locator('#stop_step').selectOption('5');
+  await page.getByRole('button', { name: 'Set stop point' }).click();
+  await expect(page.locator('#stop_picker')).toBeHidden();
+  await expect(page.locator('#stop_notice')).toContainText('Build load');
+  await page.locator('#abort_run').click();
+  await expect(page.locator('#abort_dialog')).toBeVisible();
+  expect((await page.locator('#abort_dialog').boundingBox())!.height).toBeLessThan(300);
+  await page.locator('#cancel_abort').click();
   await expect(page.getByRole('tab', {name:'Results and errors',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(page.locator('#result_cards')).toContainText('12345');
   await page.getByRole('tab', {name:'Log',exact:true}).click();

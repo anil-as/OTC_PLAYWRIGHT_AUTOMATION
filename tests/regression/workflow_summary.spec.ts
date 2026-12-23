@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
 import { run_workflow_batch } from '../../src/workflows/otc/48/batch';
 import type { SalesOrderTestData } from '../../src/config/otc/48.config';
 import { HoldProcess } from '../../src/pages/otc/48/03_hold_process';
@@ -6,6 +7,42 @@ import { SalesOrderEntryPage } from '../../src/pages/otc/48/02_sales_order_entry
 import { PrintAckPage } from '../../src/pages/otc/48/04_print_ack';
 import { LoadBuildPage } from '../../src/pages/otc/48/05_load_build';
 import { ApproveLoadPage } from '../../src/pages/otc/48/06_approve_load';
+
+for (const after_step of [2, 5]) test(`operator stop after ${after_step} preserves results and never enters the next process`, async ({ page }, info) => {
+  const previous = process.env.OTC48_RUN_CONTROL;
+  const file = info.outputPath('operator.control');
+  process.env.OTC48_RUN_CONTROL = file;
+  const restore: (() => void)[] = [];
+  function replace<T, K extends keyof T>(target: T, key: K, value: T[K]) {
+    const original = target[key]; target[key] = value; restore.push(() => { target[key] = original; });
+  }
+  const inputs = ['1', '2'].map(test_no => ({ data: { test_no, header: { branch_plant: '1501' } } as SalesOrderTestData,
+    trailer_seal: { trailer_id: 'TR', seal_number: 'S' } }));
+  let releases = 0;
+  let approvals = 0;
+  let closed = false;
+  let summary: unknown;
+  try {
+    replace(HoldProcess.prototype, 'start', async () => { writeFileSync(file, JSON.stringify({ after_step })); });
+    replace(HoldProcess.prototype, 'release_in_third_session', async () => { releases++; });
+    replace(HoldProcess.prototype, 'verify_released', () => {});
+    replace(HoldProcess.prototype, 'close', async () => { closed = true; });
+    replace(SalesOrderEntryPage.prototype, 'enter_sales_order', async data => ({ order_number: data.test_no, order_date: '', promised_delivery_date: '', hold_codes: [] }));
+    replace(PrintAckPage.prototype, 'print_acknowledgments', async orders => ({ order_numbers: [...orders], program: 'R5542565A', version: 'ODC0001', submission_acknowledged: true }));
+    replace(LoadBuildPage.prototype, 'build', async order_number => ({ order_number, load_number: '20' + order_number }));
+    replace(ApproveLoadPage.prototype, 'approve', async () => { approvals++; throw Error('Must not approve'); });
+    await expect(run_workflow_batch(page, inputs, async (_name, action) => action(), async (name, value) => {
+      if (name === 'workflow-order-load-summary') summary = value;
+    })).rejects.toThrow(`OTC_STOPPED_AFTER_PROCESS:${after_step}`);
+    expect(approvals).toBe(0);
+    expect(releases).toBe(after_step === 2 ? 0 : 2);
+    expect(closed).toBe(true);
+    expect(summary).toEqual(inputs.map(({ data }) => ({ test_no: data.test_no, order_number: data.test_no, load_number: after_step === 5 ? '20' + data.test_no : '' })));
+  } finally {
+    for (const action of restore.reverse()) action();
+    if (previous === undefined) delete process.env.OTC48_RUN_CONTROL; else process.env.OTC48_RUN_CONTROL = previous;
+  }
+});
 
 for (const stop_during_build of [true, false]) {
   test(`prints and attaches acknowledged order/load mappings on failure: partialLoads=${stop_during_build}`, async ({ page }) => {

@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { stop_after_reached } from '../../src/workflows/otc/48/run_control';
 import * as XLSX from 'xlsx';
 import { read_workflow_test_cases } from '../../src/utils/excel_reader';
 import { lot_requirements } from '../../src/utils/lot_preparation';
@@ -8,6 +10,47 @@ import { AllocateFreightToRevenueBusinessUnitPage } from '../../src/pages/otc/48
 import { UpdatePreferenceOnBillableFreightPage } from '../../src/pages/otc/48/12_update_preference_on_billable_freight';
 import { InvoiceEditPage } from '../../src/pages/otc/48/13_invoice_edit';
 import { PrintInvoiceDomesticPage } from '../../src/pages/otc/48/14_print_invoice_domestic';
+
+test('every stop boundary exits before the next process, including the final process', async ({}, info) => {
+  const previous = process.env.OTC48_RUN_CONTROL;
+  const file = info.outputPath('stop.control');
+  process.env.OTC48_RUN_CONTROL = file;
+  try {
+    for (let after_step = 1; after_step <= 15; after_step++) {
+      writeFileSync(file, JSON.stringify({ after_step }));
+      expect(() => stop_after_reached(after_step)).not.toThrow();
+      expect(() => stop_after_reached(after_step + 1)).toThrow(`OTC_STOPPED_AFTER_PROCESS:${after_step}`);
+    }
+    writeFileSync(file, '{');
+    expect(() => stop_after_reached(5)).toThrow();
+  } finally { if (previous === undefined) delete process.env.OTC48_RUN_CONTROL; else process.env.OTC48_RUN_CONTROL = previous; }
+});
+
+test('stop after allocation prevents preference and stop after edit prevents print submission', async ({}, info) => {
+  const previous = process.env.OTC48_RUN_CONTROL;
+  const file = info.outputPath('reports.control');
+  process.env.OTC48_RUN_CONTROL = file;
+  const originals = [AllocateFreightToRevenueBusinessUnitPage.prototype.run, UpdatePreferenceOnBillableFreightPage.prototype.run,
+    InvoiceEditPage.prototype.run, PrintInvoiceDomesticPage.prototype.run] as const;
+  let preference_called = false;
+  let print_submitted = false;
+  const main = { context: () => 'main' } as unknown as import('@playwright/test').Page;
+  const secondary = { context: () => 'secondary' } as unknown as import('@playwright/test').Page;
+  try {
+    AllocateFreightToRevenueBusinessUnitPage.prototype.run = async () => { writeFileSync(file, JSON.stringify({ after_step: 11 })); return {} as any; };
+    UpdatePreferenceOnBillableFreightPage.prototype.run = async () => { preference_called = true; return {} as any; };
+    await expect(run_freight_report_batch(main, secondary, [{ order_number: '123', bp: '', of: '', original_order_type: '' } as any])).rejects.toThrow('OTC_STOPPED_AFTER_PROCESS:11');
+    expect(preference_called).toBe(false);
+    InvoiceEditPage.prototype.run = async () => { writeFileSync(file, JSON.stringify({ after_step: 13 })); return {} as any; };
+    PrintInvoiceDomesticPage.prototype.run = async (_order, before_submit) => { await before_submit?.(); print_submitted = true; return {} as any; };
+    await expect(run_invoice_report_batch(main, secondary, ['123'])).rejects.toThrow('OTC_STOPPED_AFTER_PROCESS:13');
+    expect(print_submitted).toBe(false);
+  } finally {
+    [AllocateFreightToRevenueBusinessUnitPage.prototype.run, UpdatePreferenceOnBillableFreightPage.prototype.run,
+      InvoiceEditPage.prototype.run, PrintInvoiceDomesticPage.prototype.run] = originals;
+    if (previous === undefined) delete process.env.OTC48_RUN_CONTROL; else process.env.OTC48_RUN_CONTROL = previous;
+  }
+});
 
 function workbook(file: string, missing_seal = false) {
   const book = XLSX.utils.book_new();

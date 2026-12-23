@@ -33,6 +33,37 @@ async function upload(request, body = approved_workbook()) {
   return (await request('/workbooks', body, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'X-Workbook-Name': 'fixture.xlsx' })).body.workbook.id;
 }
 const credentials = { user_id: 'fixture_user', password: 'fixture_password_not_real' };
+test('stop requests are scoped to the active run and persist only future selected boundaries', async t => {
+  let release;
+  let progress;
+  let control_path;
+  const gate = new Promise(resolve => { release = resolve; });
+  const { request } = await fixture(t, async input => {
+    if (input.action !== 'workflow') return;
+    control_path = input.control_path;
+    progress = input.on_process;
+    input.on_child({ kill() {} });
+    progress(5);
+    await gate;
+  });
+  try {
+    await request('/local/login', credentials);
+    const workbook_id = await upload(request);
+    const started = await request('/local/runs', { workbook_id, selection: '1', confirm_live: true }, { 'Idempotency-Key': 'stop_boundary_fixture' });
+    const id = started.body.job.id;
+    assert.equal((await request(`/local/runs/${id}/stop`, { after_step: 5 })).status, 409);
+    assert.equal((await request(`/local/runs/${id}/stop`, { after_step: 16 })).status, 400);
+    assert.equal((await request('/local/runs/00000000-0000-4000-8000-000000000000/stop', { after_step: 7 })).status, 409);
+    assert.equal((await request(`/local/runs/${id}/stop`, { after_step: 7 })).status, 202);
+    assert.deepEqual(JSON.parse(fs.readFileSync(control_path, 'utf8')), { job_id: id, after_step: 7 });
+    progress(6);
+    const job = (await request(`/jobs/${id}`)).body.job;
+    assert.equal(job.current_process, 6);
+    assert.equal(job.stop_after_step, 7);
+    assert.equal((await request(`/local/runs/${id}/stop`, { after_step: 8 })).status, 202);
+    assert.equal(JSON.parse(fs.readFileSync(control_path, 'utf8')).after_step, 8);
+  } finally { release(); }
+});
 test('local execution requires verified credentials, confirmation and approved data; duplicate keys never replay live work', async t => {
   let release_run; const run_done = new Promise(resolve => release_run = resolve);
   const calls = [];

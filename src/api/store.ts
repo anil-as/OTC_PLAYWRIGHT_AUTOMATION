@@ -27,6 +27,8 @@ export interface JobRecord {
   cases: CasePreview[];
   summary?: { test_no: string; order_number: string; load_number: string }[];
   detail?: string;
+  current_process?: number;
+  stop_after_step?: number;
   completed_steps: number;
   total_steps: number;
   result: { simulated: true; business_transactions: 0; completed_cases: number } | { simulated: false; completed_cases: number; report_completion_verified: false } | null;

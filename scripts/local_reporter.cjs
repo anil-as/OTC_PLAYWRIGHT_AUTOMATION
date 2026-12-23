@@ -23,6 +23,8 @@ class LocalReporter {
   }
   emit_line(line) {
     if (!line.trim() || this.lines++ >= 10000) return;
+    const progress = /^\[Desktop process\] (\d+)$/.exec(line.trim());
+    if (progress) { process.stdout.write(JSON.stringify({ current_process: Number(progress[1]) }) + '\n'); return; }
     if (line.startsWith('[Desktop result] ')) {
       try {
         const entry = JSON.parse(line.slice('[Desktop result] '.length));

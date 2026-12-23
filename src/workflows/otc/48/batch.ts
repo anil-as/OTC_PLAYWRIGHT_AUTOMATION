@@ -12,22 +12,10 @@ import { FreightUpdatePage } from '../../../pages/otc/48/10_freight_update';
 import { FreightReportInputsPage, type FreightReportInputs } from '../../../pages/otc/48/11_allocate_freight_to_revenue_business_unit';
 import { SalesUpdatePage } from '../../../pages/otc/48/15_sales_update';
 import { run_freight_report_batch, run_invoice_report_batch } from './freight_reports';
-import { existsSync, readFileSync } from 'node:fs';
+import { stop_after_reached, requested_stop_point } from './run_control';
 
 type Step = <T>(name: string, action: () => Promise<T>) => Promise<T>;
 
-function stop_after_reached(process_no: number) {
-  const control_path = process.env.OTC48_RUN_CONTROL;
-  if (!control_path || !existsSync(control_path)) return;
-  try {
-    const control = JSON.parse(readFileSync(control_path, 'utf8')) as { after_step?: number };
-    if (typeof control.after_step === 'number' && Number.isInteger(control.after_step) && process_no > control.after_step) {
-      throw new Error(`Workflow stopped after process ${control.after_step}.`);
-    }
-  } catch (error) {
-    if (error instanceof Error && error.message.startsWith('Workflow stopped')) throw error;
-  }
-}
 
 /** Sequential cases within each process, with a barrier before the next process. */
 export async function run_case_stage<T>(cases: readonly T[], action: (entry: T, index: number) => Promise<void>) {
@@ -42,6 +30,7 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
   const holds = new HoldProcess(page);
   let failed = false;
   let release_queue: Promise<{ error?: unknown }> = Promise.resolve({});
+  const deferred_releases: typeof cases = [];
   const stage = async (name: string, action: (entry: typeof cases[number]) => Promise<unknown>) =>
     step(name, () => run_case_stage(cases, async entry => {
       await step(`TestNo ${entry.data.test_no}`, async () => {
@@ -50,6 +39,7 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
       });
     }));
   try {
+    stop_after_reached(1);
     await step('01 - Prepare shared isolated sessions and aggregate lot demand', () => holds.start(cases.map(c => c.data), true));
     let sales_data = cases[0].data;
     const sales = new SalesOrderEntryPage(page,
@@ -61,6 +51,8 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
       entry.order = await sales.enter_sales_order(entry.data, entry === cases[cases.length - 1]);
       console.log('[Desktop result] ' + JSON.stringify({ test_no: entry.data.test_no, order_number: entry.order.order_number, load_number: '' }));
       if (cases.length > 1) {
+        // A stop chosen during sessions must not start process 03 in the background.
+        if (requested_stop_point() === 2) { deferred_releases.push(entry); return entry.order; }
         const order = entry.order;
         const branch = entry.data.header.branch_plant;
         release_queue = release_queue.then(async previous => {
@@ -82,6 +74,8 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
       await step('03 - Wait for background order hold releases', async () => {
         const result = await release_queue;
         if (result.error !== undefined) throw result.error;
+        // The operator may move the stop point forward while sales is still running.
+        for (const entry of deferred_releases) await holds.release_in_third_session(entry.order!, entry.data.header.branch_plant);
         for (const entry of cases) holds.verify_released(entry.order!);
         await holds.close_release_session();
       });
@@ -127,6 +121,7 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
         ship_to: entry.data.header.ship_to, load_number: entry.load!.load_number,
       }, false));
     }
+    stop_after_reached(11);
     const secondary = await holds.secondary_page_for_reports();
     const freight_inputs: FreightReportInputs[] = [];
     const lookup = new FreightReportInputsPage(secondary);
@@ -149,6 +144,7 @@ export async function run_workflow_batch(page: Page, inputs: ReturnType<typeof r
       await step(`TestNo ${entry.data.test_no}`, async () => attach(`${entry.data.test_no}-sales-update`,
         await new SalesUpdatePage(page).run(entry.order!.order_number, index === cases.length - 1)));
     }));
+    stop_after_reached(16);
     await attach('lotPreparation', holds.get_lot_preparation_results());
     await holds.wait_for_passwords();
   } catch (error) {

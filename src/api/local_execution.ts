@@ -2,7 +2,7 @@ import { validate_runtime_inputs } from '../workflows/otc/48/run_selection';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
 import { resolve, join } from 'node:path';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, renameSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { ApiStore, type JobInput, type JobRecord } from './store';
 import type { CredentialVault } from './credential_vault';
@@ -15,6 +15,7 @@ export interface LocalRunRequest {
   action: 'login' | 'workflow'; credentials: LocalCredentials;
   output_directory: string; workbook_path?: string; input?: JobInput;
   on_activity?: (message: string) => void;
+  on_process?: (process_no: number) => void;
   background?: boolean;
   on_verification?: (message: string) => void;
   on_summary?: (entry: LocalOutcome['summary'][number]) => void;
@@ -83,6 +84,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
       if (line.length > 16000) return;
       try {
         const event = JSON.parse(line);
+        if (Number.isInteger(event.current_process) && event.current_process >= 1 && event.current_process <= 15) request.on_process?.(event.current_process);
         if (typeof event.activity === 'string') request.on_activity?.(event.activity);
         if (event.summary && ['test_no','order_number','load_number'].every(key => typeof event.summary[key] === 'string')) request.on_summary?.(event.summary);
       }
@@ -107,6 +109,7 @@ export class LocalExecution {
   private task?: Promise<LocalOutcome | void>;
   private active_child?: ChildProcess;
   private active_control_path?: string;
+  private active_job?: JobRecord;
   private abort_requested = false;
   private closing = false;
   private verification_timer?: ReturnType<typeof setTimeout>;
@@ -129,7 +132,17 @@ export class LocalExecution {
 
   request_stop(job_id: string, after_step: number) {
     if (!this.active_child || !this.active_control_path) throw new ApiError(409, 'not_running', 'No workflow is currently running.');
-    writeFileSync(this.active_control_path, JSON.stringify({ job_id, after_step }), { mode: 0o600 });
+    const job = this.active_job;
+    if (!job || job.id !== job_id || job.status !== 'running') throw new ApiError(409, 'not_running', 'This run is no longer running.');
+    if (!Number.isInteger(after_step) || after_step < 1 || after_step > 15 || (job.input.steps && !job.input.steps.includes(after_step))) throw new ApiError(400, 'invalid_stop', 'Select a process included in this run.');
+    if (after_step <= (job.current_process || 0)) throw new ApiError(409, 'process_started', 'That process has already started. Select a future process.');
+    // Rename a complete document so the worker never reads a partially written request.
+    const temporary_path = this.active_control_path + '.tmp';
+    mkdirSync(join(this.directory, 'live'), { recursive: true });
+    writeFileSync(temporary_path, JSON.stringify({ job_id, after_step }), { mode: 0o600 });
+    renameSync(temporary_path, this.active_control_path);
+    job.stop_after_step = after_step;
+    this.store.update_job(job, `Stop requested after process ${after_step}.`);
     return { requested: true, after_step };
   }
 
@@ -302,8 +315,10 @@ export class LocalExecution {
     const credentials = this.credentials;
     let activity_count = 0;
     this.active_control_path = join(this.directory, 'live', `${job.id}.control`);
+    this.active_job = job;
     this.task = Promise.resolve().then(() => this.runner({ action: 'workflow', credentials, input, workbook_path, control_path: this.active_control_path,
       on_child: child => { this.active_child = child; },
+      on_process: process_no => { job.current_process = Math.max(job.current_process || 0, process_no); this.store.update_job(job, `Process ${process_no} started.`); },
       on_summary: entry => {
         job.summary = [...(job.summary || []).filter(row => row.test_no !== entry.test_no), entry];
         this.store.update_job(job, 'Generated order/load results updated.');
@@ -326,10 +341,12 @@ export class LocalExecution {
         if (error.summary.length) job.summary = [...(job.summary || []).filter(row => !error.summary.some(entry => entry.test_no === row.test_no)), ...error.summary];
         job.detail = error.message;
       }
-      job.status = this.abort_requested ? 'aborted' : error instanceof LocalRunError && error.message.startsWith('Workflow stopped') ? 'stopped' : 'failed';
+      const stopped = error instanceof LocalRunError && /OTC_STOPPED_AFTER_PROCESS:\d+/.test(error.message);
+      job.status = this.abort_requested ? 'aborted' : stopped ? 'stopped' : 'failed';
+      if (stopped) job.detail = 'Stopped at your selected process. No later process was submitted. Review the captured results before starting a new run.';
       // A business failure does not establish that credentials are invalid. Keep the interval policy.
       this.store.update_job(job, 'Workflow stopped. Some actions may have been submitted; review JDE before another run. No action was automatically replayed.');
-    }).finally(() => { this.task = undefined; this.active_child = undefined; this.abort_requested = false; if (this.active_control_path) { try { unlinkSync(this.active_control_path); } catch {} this.active_control_path = undefined; } this.schedule_verification(); });
+    }).finally(() => { this.task = undefined; this.active_child = undefined; this.active_job = undefined; this.abort_requested = false; if (this.active_control_path) { try { unlinkSync(this.active_control_path); } catch {} this.active_control_path = undefined; } this.schedule_verification(); });
     return { job, replayed: false };
   }
 

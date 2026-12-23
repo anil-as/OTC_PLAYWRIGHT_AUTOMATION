@@ -1,3 +1,4 @@
+import { stop_after_reached } from './run_control';
 import type { Page } from '@playwright/test';
 import { report_numbers } from '../../../common/form';
 import { AllocateFreightToRevenueBusinessUnitPage, type FreightReportInputs } from '../../../pages/otc/48/11_allocate_freight_to_revenue_business_unit';
@@ -24,6 +25,7 @@ export async function run_freight_report_batch(main_page: Page, secondary_page: 
   const preference = [];
   if (inputs.length === 1) for (const input of inputs) allocation.push(await step(`11 - Allocate freight / order ${input.order_number}`, () =>
     new AllocateFreightToRevenueBusinessUnitPage(main_page).run(input, false)));
+  stop_after_reached(12);
   for (const input of inputs) preference.push(await step(`12 - Update preference / order ${input.order_number}`, () =>
     new UpdatePreferenceOnBillableFreightPage(secondary_page).run(input.order_number, false)));
   return { allocation, preference };
@@ -46,6 +48,7 @@ export async function run_invoice_report_batch(main_page: Page, secondary_page: 
     const before_submit = async () => {
       const outcome = await edit;
       if (!outcome.ok) throw outcome.error;
+      stop_after_reached(14);
     };
     if (orders.length > 1) return [await step('14 - Print Invoice Domestic using List of Values', () =>
       new PrintInvoiceDomesticPage(main_page).run_many(orders, before_submit, false))];
@@ -67,6 +70,7 @@ export async function run_freight_reports(main_page: Page, secondary_page: Page,
   if (main_page.context() === secondary_page.context()) throw new Error('Freight reports require isolated main and secondary sessions.');
   const allocation = await step('11 - Allocate freight to the revenue business unit (main session)', () =>
     new AllocateFreightToRevenueBusinessUnitPage(main_page).run(input, !options.keep_batch_versions_open));
+  stop_after_reached(12);
   const preference = await step('12 - Update preference on billable freight (secondary session)', () =>
     new UpdatePreferenceOnBillableFreightPage(secondary_page).run(input.order_number, !options.keep_batch_versions_open));
   return { allocation, preference };
@@ -84,6 +88,7 @@ export async function run_invoice_reports(main_page: Page, secondary_page: Page,
       console.info('[Invoice Reports] Print output prepared; waiting for Invoice Edit submission acknowledgement.');
       const outcome = await edit;
       if (outcome.status === 'rejected') throw outcome.reason;
+      stop_after_reached(14);
       console.info('[Invoice Reports] Invoice Edit acknowledged; submitting Print Invoice Domestic.');
     }, !options.keep_batch_versions_open)))();
   const [edit_result, print_result] = await Promise.allSettled([edit, printing] as const);
