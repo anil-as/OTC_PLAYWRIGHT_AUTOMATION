@@ -9,7 +9,7 @@ export const workbook_html = `<!doctype html>
 </nav><div class="sidebar_bottom"><button id="check_update" class="version_button" type="button" title="Check for updates" hidden><span id="build_identity">Version</span><small id="update_bubble" hidden>New release</small></button></div></aside>
 <header><div class="product_name">OTC <strong>Automation</strong><span class="workspace_label">WORKSPACE</span></div><div class="navigation"><span id="profile_name" class="profile_name" hidden></span><details id="profile_menu" hidden><summary aria-label="Settings" title="Settings"><span class="settings_gear" aria-hidden="true">&#9881;</span></summary><div class="profile_actions"><button id="change_credentials" type="button" hidden>Change JDE credentials</button></div></details></div><strong id="screen_title" class="sr_only">Workbook</strong></header><main><div id="update_notice" class="card" role="status" hidden><span id="update_message"></span> <button id="install_update" class="primary" type="button" hidden>Download and update</button></div><section id="sign_in" class="card" hidden><div class="credential_layout"><div class="credential_intro"><p class="eyebrow">JDE ACCOUNT</p><h1 id="credential_heading">Connect to JD Edwards</h1><p id="credential_description">Connect your VPN, then sign in with your JD Edwards account.</p></div><div class="credential_form_panel"><p class="eyebrow">SIGN-IN DETAILS</p><p id="verification_status" role="status"></p><form id="login_form"><label>JDE user ID<input id="jde_user" autocomplete="username" maxlength="128" required></label><label>Password<input id="jde_password" type="password" autocomplete="off" maxlength="512" required></label><label class="remember"><input id="remember_credentials" type="checkbox" disabled>Remember credentials securely on this Windows account</label><button class="primary" id="sign_in_button" type="submit">Save and continue</button></form><p id="login_status" role="status"></p></div></div></section>
 <div id="workbook_setup"><div id="excel_setup"><div class="intro"><p class="eyebrow">YOUR DATA</p><h1>Workbook</h1><p>Review and edit your Excel data, then choose the processes to run.</p></div>
-<div class="cards"><div class="file_actions"><button id="choose_workbook" class="primary" type="button">Choose Excel file</button><button id="download_sample" class="secondary" type="button">Download sample Excel</button><input id="workbook_file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Excel workbook" hidden><span id="file_status" role="status">No workbook selected.</span><span id="download_status" role="status"></span></div></div>
+<div class="cards"><div class="file_actions"><button id="choose_workbook" class="primary" type="button">Choose Excel file</button><button id="open_excel" class="secondary" type="button" hidden disabled>Open in Excel</button><button id="download_sample" class="secondary" type="button">Download sample Excel</button><input id="workbook_file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Excel workbook" hidden><span id="file_status" role="status">No workbook selected.</span><span id="download_status" role="status"></span></div></div>
 <section id="workbook_editor" class="editor_card" aria-label="Excel editor"><div class="editor_toolbar"><div id="sheet_tabs" role="tablist" aria-label="Workbook sheets"></div><div class="editor_actions"><span id="editor_status" role="status">Choose a workbook to begin</span><button id="discard_edits" type="button" disabled>Discard</button><button id="save_edits" class="primary" type="button" disabled>Save changes</button></div></div><div id="sheet_empty"><span class="empty_icon">▦</span><h2>Your Excel workspace</h2><p>Open an .xlsx file to edit Header, Detail and Others here.</p><small>Files stay on this computer. Saving creates a validated application copy.</small></div><div id="sheet_view" hidden><table id="sheet_table" aria-label="Editable worksheet"></table></div><div class="editor_pager"><button id="previous_rows" type="button" disabled>Previous rows</button><span id="sheet_range"></span><button id="next_rows" type="button" disabled>Next rows</button></div></section>
 <section class="review card" aria-labelledby="review_heading"><div class="review_header"><div><p class="eyebrow">SELECTED WORKBOOK</p><h2 id="review_heading">Review your selection</h2></div><span id="ready_status" class="badge">Choose a file to begin</span></div>
 <p id="selected_file">Your selected filename and matching cases will appear here.</p>
@@ -318,6 +318,17 @@ by_id('view_excel').addEventListener('click', async () => {
   try { screen('excel'); if(!workbook_sheets.length) await load_editor(); }
   catch(error) { by_id('run_status').textContent = error.message; }
 });
+by_id('open_excel').addEventListener('click', async () => {
+  if(!window.otc_desktop || !selected_workbook || busy || running || background_checking || pending_request || editor_edits.size) return;
+  set_busy(true, 'Opening workbook in Excel.'); show_error('');
+  try {
+    await save_workspace();
+    await native_request('open_excel');
+    clear_preview();
+    by_id('file_status').textContent = 'Workbook opened. Save your changes in Excel, then preview the selection again.';
+  } catch(error) { show_error(error.message); }
+  finally { set_busy(false); }
+});
 by_id('nav_excel').addEventListener('click', () => { if(!busy && !running && !pending_request) screen('excel'); });
 by_id('nav_run').addEventListener('click', () => {
   if(busy || running || pending_request) return;
@@ -426,6 +437,9 @@ function update_run() {
 
   by_id('choose_workbook').disabled = busy || running || background_checking || !!pending_request || !!editor_edits.size;
   by_id('choose_workbook').title = editor_edits.size ? 'Save or discard your workbook changes first.' : 'Open an Excel workbook';
+  by_id('open_excel').hidden = !window.otc_desktop;
+  by_id('open_excel').disabled = busy || running || background_checking || !!pending_request || !selected_workbook || !!editor_edits.size;
+  by_id('open_excel').title = editor_edits.size ? 'Save or discard your workbook changes first.' : 'Open the current workbook in your installed spreadsheet application';
   by_id('filters').disabled = busy || running || background_checking || !!pending_request || !selected_workbook || !!editor_edits.size;
   by_id('sign_in_button').disabled = busy || running || background_checking;
   by_id('review_to_run').disabled = busy || running || background_checking || !selected_workbook;

@@ -284,6 +284,12 @@ internal sealed class DesktopWindow : Form
                         closing_approved = true;
                         Close(); return;
                     } finally { finish_update(); }
+                } else if (message["action"] == "close_application") {
+                    using (var response = await client.PostAsync(new Uri(server_uri, "local/prepare_close"), new StringContent("{}", System.Text.Encoding.UTF8, "application/json"))) {
+                        if (!response.IsSuccessStatusCode) throw new InvalidOperationException("Wait for the active JDE operation to finish before closing.");
+                    }
+                    closing_approved = true;
+                    Close(); return;
                 } else if (message["action"] == "copy_text") {
                     string text = message["text"];
                     if (text.Length > 10 * 1024 * 1024) throw new InvalidOperationException("Output is too large to copy.");
