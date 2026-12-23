@@ -43,11 +43,11 @@ test('requires sign-in, previews Excel, guards stale selection and shows acknowl
   await expect(page.locator('#workbook_setup')).toBeHidden();
   await page.locator('#jde_user').fill('fixture_user');
   await page.locator('#jde_password').fill('wrong_password');
-  await page.getByRole('button', { name: 'Save and continue' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#login_status')).toContainText('did not complete');
   await expect(page.locator('#jde_password')).toHaveValue('');
   await page.locator('#jde_password').fill('fixture_password');
-  await page.getByRole('button', { name: 'Save and continue' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#workbook_setup')).toBeVisible();
   await expect(page.locator('#choose_workbook')).toBeEnabled();
   await page.getByLabel('Excel workbook', { exact: true }).setInputFiles({ name: 'fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: approved_workbook() });
@@ -109,7 +109,7 @@ test('lost submission response uses a read-only request lookup and never starts 
   await expect(page.locator('#sign_in')).toBeVisible();
   await page.locator('#jde_user').fill('fixture_user');
   await page.locator('#jde_password').fill('fixture_password');
-  await page.getByRole('button', { name: 'Save and continue' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#workbook_setup')).toBeVisible();
   await expect(page.locator('#choose_workbook')).toBeEnabled();
   await page.getByLabel('Excel workbook', { exact: true }).setInputFiles({ name: 'fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: approved_workbook() });
@@ -135,7 +135,7 @@ test('an unreceived POST keeps its request key when the user explicitly sends it
   await expect(page.locator('#sign_in')).toBeVisible();
   await page.locator('#jde_user').fill('fixture_user');
   await page.locator('#jde_password').fill('fixture_password');
-  await page.getByRole('button', { name: 'Save and continue' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#workbook_setup')).toBeVisible();
   await expect(page.locator('#choose_workbook')).toBeEnabled();
   await page.getByLabel('Excel workbook', { exact: true }).setInputFiles({ name: 'fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: approved_workbook() });
@@ -178,7 +178,7 @@ test('saved sign-in and Change JDE credentials use the same setup screen after i
   await expect(page.locator('#jde_user')).toHaveValue('replacement_user');
   await expect(page.locator('#use_saved')).toHaveCount(0);
   await page.locator('#jde_password').fill('fixture_password');
-  await page.getByRole('button', { name: 'Save and continue' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#workbook_setup')).toBeVisible();
   expect(await page.content()).not.toContain('fixture_password');
 });
@@ -271,7 +271,7 @@ test('saved credentials restore automatically and every disabled Run explains wh
   await expect(page.locator('#run_workflow')).toHaveCSS('cursor','not-allowed');
   await expect(page.getByRole('button', { name: /verify/i })).toHaveCount(0);
   await page.locator('#jde_password').fill('fixture_password');
-  await page.getByRole('button', { name: 'Save and continue' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#session_readiness')).toHaveText('Sign-in verified');
   await expect(page.locator('#run_block_reason')).toContainText('Preview');
   await page.getByRole('button',{name:'Preview selection'}).click();
@@ -487,7 +487,7 @@ test('saved sign-in restores automatically and a failed background check offers 
     await expect(page.locator('#profile_menu')).toBeHidden();
     local_service.restore_checks();
     await page.locator('#jde_password').fill('fixture_password');
-    await page.getByRole('button', { name: 'Save and continue' }).click();
+    await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.locator('#choose_workbook')).toBeEnabled();
     await expect(page.locator('#profile_name')).toHaveText('fixture_user');
     await expect(page.locator('#excel_setup')).toBeVisible();

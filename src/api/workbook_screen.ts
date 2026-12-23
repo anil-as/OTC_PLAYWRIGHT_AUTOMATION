@@ -349,7 +349,6 @@ function invalidate_run() { preview_valid = false; by_id('confirm_live').checked
 function set_profile(user_id) {
   by_id('profile_menu').hidden = !user_id;
   by_id('profile_name').textContent = user_id || '';
-  by_id('profile_caption').textContent = user_id ? 'JDE account' : 'Sign in to run';
 }
 function cell_address(row, column) {
   let letters = '';
