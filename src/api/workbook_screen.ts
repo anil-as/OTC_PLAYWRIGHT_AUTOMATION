@@ -266,6 +266,24 @@ async function save_workspace() {
 }
 let update_notice_timer;
 let available_release = null;
+const update_banner = by_id('update_notice');
+update_banner.classList.add('update_banner');
+const update_icon = document.createElement('span');
+update_icon.textContent = '✓';
+update_icon.setAttribute('aria-hidden', 'true');
+update_icon.className = 'update_icon';
+const update_close = document.createElement('button');
+update_close.type = 'button';
+update_close.textContent = '×';
+update_close.title = 'Close update notification';
+update_close.setAttribute('aria-label', 'Close update notification');
+update_close.className = 'update_close';
+update_banner.prepend(update_icon);
+update_banner.append(update_close);
+update_close.addEventListener('click', () => { update_banner.hidden = true; });
+const update_banner_style = document.createElement('style');
+update_banner_style.textContent = '.update_banner{position:fixed!important;top:88px;left:50%;transform:translateX(-50%);width:min(720px,calc(100vw - 180px));z-index:40;box-shadow:0 8px 24px #274b8020;background:#eaf3ff!important;border:1px solid #b8d2f4;padding:11px 13px!important;display:flex;align-items:center;gap:10px;font-size:12px;border-radius:9px;color:#24456d}.update_banner .update_icon{display:grid;place-items:center;width:22px;height:22px;flex:0 0 22px;border-radius:50%;background:#2f70bc;color:white;font-size:13px;font-weight:700}.update_banner #update_message{flex:1;line-height:1.4}.update_banner #install_update{min-height:30px;padding:6px 12px;white-space:nowrap}.update_banner .update_close{border:0;background:transparent;color:#536b89;font-size:19px;line-height:1;padding:3px 5px;cursor:pointer}.update_banner .update_close:hover{color:#1d3555;background:#d9e8fa;border-radius:5px}';
+document.head.append(update_banner_style);
 async function check_updates(silent = false) {
   if(!window.otc_desktop || busy || running || pending_request) return;
   clearTimeout(update_notice_timer);
@@ -279,6 +297,7 @@ async function check_updates(silent = false) {
     by_id('build_identity').textContent = 'v' + result.current;
     by_id('update_message').textContent = result.available ? 'Update ' + result.version + ' is available. ' + (result.notes || '') : 'You have the latest version (' + result.current + ').';
     by_id('install_update').hidden = !result.available;
+    by_id('install_update').textContent = 'Update now';
     by_id('update_bubble').hidden = !result.available;
     by_id('check_update').title = result.available ? 'Update ' + result.version + ' available' : 'Check updates';
     // Background checks stay quiet only when the app is already current. A
