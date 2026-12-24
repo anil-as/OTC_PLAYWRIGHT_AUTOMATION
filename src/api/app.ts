@@ -209,6 +209,12 @@ export function create_api(options: ApiOptions) {
         const status = local.status();
         return send_json(response, 200, local.set_jde_urls({ ...status.jde_urls, [status.jde_environment]: body.url }));
       }
+      const diagnostics = /^\/local\/runs\/([0-9a-f-]{36})\/diagnostics$/.exec(url.pathname);
+      if (method === 'GET' && diagnostics) {
+        const job = local.get_job(diagnostics[1]);
+        if (!job) throw new ApiError(404, 'not_found', 'Run not found.');
+        return send_json(response, 200, { directory: join(directory, 'live', job.id), files: ['trace.zip', 'execution_summary.json'] });
+      }
       if (method === 'POST' && url.pathname === '/local/verification') return send_json(response, 202, local.start_verification());
       if (method === 'GET' && url.pathname === '/local/saved_credentials') return send_json(response, 200, await local.saved_status());
       if (method === 'POST' && url.pathname === '/local/login_saved') return send_json(response, 200, await local.login_saved());

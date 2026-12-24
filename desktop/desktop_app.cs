@@ -317,6 +317,16 @@ internal sealed class DesktopWindow : Form
                         if (!String.Equals(Path.GetExtension(path), ".xlsx", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) throw new InvalidOperationException("The selected Excel file no longer exists. Choose it again in Excel setup.");
                         Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
                     }
+                } else if (message["action"] == "open_diagnostics") {
+                    string run_id = message.ContainsKey("run_id") ? message["run_id"] : "";
+                    using (var response = await client.GetAsync(new Uri(server_uri, "local/runs/" + Uri.EscapeDataString(run_id) + "/diagnostics"))) {
+                        response.EnsureSuccessStatusCode();
+                        var details = serializer.Deserialize<System.Collections.Generic.Dictionary<string, object>>(await response.Content.ReadAsStringAsync());
+                        var directory = details["directory"] as string;
+                        if (String.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) throw new InvalidOperationException("Diagnostic files are not available yet.");
+                        Process.Start(new ProcessStartInfo { FileName = directory, UseShellExecute = true });
+                        data = new { opened = true };
+                    }
                 } else return;
                 web_view.CoreWebView2.PostWebMessageAsJson(serializer.Serialize(new { id = id, data = data }));
             }

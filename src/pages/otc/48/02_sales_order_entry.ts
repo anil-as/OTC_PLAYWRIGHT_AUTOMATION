@@ -161,9 +161,11 @@ export class SalesOrderEntryPage {
       // Excel LineNo defines ordering; row_index is the zero-based physical grid row.
       await this.messages.abort_on_errors(`before detail line ${detail.line_no}`);
       await this.grid.fill_row(row_index, [
+        { column: sales_order_locators.item_number, value: detail.item_number },
+        // Item Number controls the valid UoM list in JDE. Validate it first so
+        // UoM is never checked while the row still contains a blank item.
         { column: sales_order_locators.quantity_ordered, value: detail.quantity_ordered },
         { column: sales_order_locators.unit_of_measure, value: detail.unit_of_measure },
-        { column: sales_order_locators.item_number, value: detail.item_number },
         // A blank UnitPrice leaves JDE's pricing default intact; zero is an explicit price.
         ...(detail.unit_price === undefined ? [] : [{ column: sales_order_locators.unit_price, value: detail.unit_price }]),
         { column: sales_order_locators.location, value: detail.location },

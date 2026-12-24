@@ -1,4 +1,25 @@
 {
+  "files.exclude": {
+    "desktop": true,
+    "server": true,
+    "src": true,
+    "tests": true,
+    "scripts": true,
+    "node_modules": true,
+    "dist": true,
+    "release": true,
+    ".desktop_cache": true,
+    ".vscode": true,
+    "api_data": true,
+    ".features-gen": true,
+    "test_results": true,
+    "testResults": true,
+    "test-results": true,
+    "playwright_report": true,
+    "playwright-report": true,
+    "playwrightReport": true,
+    "blob-report": true
+  },
   "files.associations": {
     "*.feature": "cucumber"
   },

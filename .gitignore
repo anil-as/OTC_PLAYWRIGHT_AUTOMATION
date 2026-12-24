@@ -19,3 +19,10 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# Local directory junctions; recreate with scripts/create_folder_views.ps1.
+/frontend/desktop
+/automation/windows
+/automation/src
+/automation/tests
+/automation/scripts

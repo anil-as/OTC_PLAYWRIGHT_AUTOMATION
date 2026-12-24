@@ -79,7 +79,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
   const code = await new Promise<number | null>((resolve_run, reject) => {
     const child = spawn(process.execPath, [join(root, 'node_modules/playwright/cli.js'), 'test',
       '--config', join(root, 'playwright.config.ts'), '--grep', request.action === 'login' ? '@login$' : request.input?.steps ? '@selected_processes$' : '@workflow$',
-      '--workers=1', '--retries=0', '--trace=off', '--reporter', join(root, 'scripts/local_reporter.cjs')], {
+      '--workers=1', '--retries=0', '--trace=retain-on-failure', '--reporter', join(root, 'scripts/local_reporter.cjs')], {
       cwd: root, env: environment, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
     });
     request.on_child?.(child);
@@ -127,6 +127,8 @@ export class LocalExecution {
   private verification_error_code = '';
   private verification_message = '';
   private readonly verification_interval_ms = 30 * 60 * 1000;
+
+  get_job(id: string) { return this.store.get_job(id); }
 
   constructor(private readonly store: ApiStore, private readonly workbooks: Workbooks,
     private readonly directory: string, private readonly runner: LocalRunner, private readonly vault?: CredentialVault,

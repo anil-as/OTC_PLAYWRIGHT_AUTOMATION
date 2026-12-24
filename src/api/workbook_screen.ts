@@ -108,6 +108,8 @@ const stop_run = document.createElement('button'); stop_run.id = 'stop_run'; sto
 const abort_run = document.createElement('button'); abort_run.id = 'abort_run'; abort_run.className = 'run_control abort_control'; abort_run.textContent = 'Abort'; abort_run.hidden = true;
 run_controls.append(stop_run, abort_run); by_id('return_to_run').before(run_controls);
 const stop_notice = document.createElement('p'); stop_notice.id = 'stop_notice'; stop_notice.hidden = true; stop_notice.setAttribute('role', 'status'); by_id('run_status').after(stop_notice);
+const refresh_workbook = document.createElement('button'); refresh_workbook.id = 'refresh_workbook'; refresh_workbook.className = 'secondary'; refresh_workbook.type = 'button'; refresh_workbook.textContent = '↻ Refresh from Excel'; refresh_workbook.title = 'Reload changes saved in Excel'; by_id('open_excel').after(refresh_workbook);
+const diagnostics_button = document.createElement('button'); diagnostics_button.id = 'open_diagnostics'; diagnostics_button.className = 'secondary'; diagnostics_button.type = 'button'; diagnostics_button.textContent = 'Open diagnostic files'; diagnostics_button.hidden = true; by_id('result_detail').before(diagnostics_button);
 
 const stop_dialog = document.createElement('div'); stop_dialog.id = 'stop_picker'; stop_dialog.className = 'stop_picker'; stop_dialog.hidden = true;
 stop_run.setAttribute('aria-controls', 'stop_picker'); stop_run.setAttribute('aria-expanded', 'false');
@@ -329,6 +331,13 @@ by_id('open_excel').addEventListener('click', async () => {
   } catch(error) { show_error(error.message); }
   finally { set_busy(false); }
 });
+refresh_workbook.addEventListener('click', async () => {
+  if(busy || running || pending_request || !selected_workbook || editor_edits.size) return;
+  set_busy(true, 'Refreshing changes saved in Excel.');
+  try { const data = await (await request('/local/refresh_workbook', {method:'POST'})).json(); selected_workbook = data.workbook; source_path = data.file_path; await load_editor(); await preview(); by_id('file_status').textContent = source_path; }
+  catch(error) { show_error(error.message); }
+  finally { set_busy(false); }
+});
 by_id('nav_excel').addEventListener('click', () => { if(!busy && !running && !pending_request) screen('excel'); });
 by_id('nav_run').addEventListener('click', () => {
   if(busy || running || pending_request) return;
@@ -440,6 +449,8 @@ function update_run() {
   by_id('open_excel').hidden = !window.otc_desktop;
   by_id('open_excel').disabled = busy || running || background_checking || !!pending_request || !selected_workbook || !!editor_edits.size;
   by_id('open_excel').title = editor_edits.size ? 'Save or discard your workbook changes first.' : 'Open the current workbook in your installed spreadsheet application';
+  refresh_workbook.hidden = !window.otc_desktop || !selected_workbook;
+  refresh_workbook.disabled = busy || running || background_checking || !!pending_request || !!editor_edits.size;
   by_id('filters').disabled = busy || running || background_checking || !!pending_request || !selected_workbook || !!editor_edits.size;
   by_id('sign_in_button').disabled = busy || running || background_checking;
   by_id('review_to_run').disabled = busy || running || background_checking || !selected_workbook;
@@ -785,9 +796,15 @@ by_id('save_edits').addEventListener('click', async () => {
 });
 
 
+let error_message_timer;
 function show_error(message) {
+  clearTimeout(error_message_timer);
   by_id('error_message').textContent = message;
   by_id('error_message').hidden = !message;
+  if(message) error_message_timer = setTimeout(() => {
+    by_id('error_message').textContent = '';
+    by_id('error_message').hidden = true;
+  }, 7000);
 }
 function set_busy(value, reason = '') {
   busy = value; busy_reason = value ? reason : '';
@@ -1095,6 +1112,8 @@ function render_job(job) {
   render_result_cards(job);
   by_id('result_detail').textContent = job.status === 'aborted' ? 'This run was aborted. Actions already shown in the activity log may have been submitted; review JDE before starting another run.' : job.detail || '';
   by_id('result_detail').hidden = !job.detail;
+  diagnostics_button.hidden = !['failed', 'stopped', 'aborted'].includes(job.status);
+  diagnostics_button.onclick = async () => { try { await native_request('open_diagnostics', { run_id: job.id }); } catch(error) { show_error(error.message); } };
   by_id('view_run').hidden = false;
   by_id('execution_selection').textContent = 'Test numbers: ' + job.input.selection + ' | Started: ' + new Date(job.created_at).toLocaleString();
   if(by_id('execution_panel').hidden) screen('execution');
