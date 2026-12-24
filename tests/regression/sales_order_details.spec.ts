@@ -56,7 +56,7 @@ test('fills Excel location and lot after price and before promised delivery on e
   // Each preceding grid edit now also waits for JDE loading/validation.
   await expect.poll(() => waiting_for_stock, { timeout: 15_000 }).toBe(true);
   const preceding_edits = await frame.evaluate(() => (window as unknown as { edits: { column: string }[] }).edits);
-  expect(preceding_edits.map(edit => edit.column)).toEqual(['Quantity Ordered', 'UoM', 'Item Number', 'Unit Price', 'Location']);
+  expect(preceding_edits.map(edit => edit.column)).toEqual(['Item Number', 'Quantity Ordered', 'UoM', 'Item Number', 'Unit Price', 'Location']);
   release_stock();
   await expect.poll(() => requested_lots.length).toBe(2);
   const intermediate = await frame.evaluate(() => (window as unknown as { edits: { row: number; column: string }[] }).edits);
@@ -65,6 +65,7 @@ test('fills Excel location and lot after price and before promised delivery on e
   release_second();
   await details;
   expect(await frame.evaluate(() => (window as unknown as { edits: object[] }).edits)).toEqual([
+    { row: 0, column: 'Item Number', value: 'ITEM1' },
     { row: 0, column: 'Quantity Ordered', value: '50' },
     { row: 0, column: 'UoM', value: 'TN' },
     { row: 0, column: 'Item Number', value: 'ITEM1' },
@@ -72,6 +73,7 @@ test('fills Excel location and lot after price and before promised delivery on e
     { row: 0, column: 'Location', value: 'PKG.COMP    .' },
     { row: 0, column: 'Lot Serial Number', value: '000123' },
     { row: 0, column: 'Promised Delivery Date', value: '12/22/2026' },
+    { row: 1, column: 'Item Number', value: 'ITEM2' },
     { row: 1, column: 'Quantity Ordered', value: '25' },
     { row: 1, column: 'UoM', value: 'TN' },
     { row: 1, column: 'Item Number', value: 'ITEM2' },
