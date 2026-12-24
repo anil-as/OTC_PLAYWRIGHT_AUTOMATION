@@ -1,5 +1,5 @@
 /** Local workbook interface. Assets are compiled into the service; no third-party UI resources are loaded. */
-import { runtime_field_requirements } from '../workflows/otc/48/run_selection';
+import { runtime_field_requirements } from "../workflows/otc/48/run_selection";
 export const workbook_html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OTC Automation · OTC Automation</title><link rel="stylesheet" href="/ui/workbook.css"><script defer src="/ui/workbook.js"></script></head>
@@ -102,14 +102,20 @@ document.querySelector('main').prepend(by_id('error_message'));
 document.querySelector('#run_panel .page_heading').append(by_id('back_to_excel'), by_id('view_run'));
 const excel_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const runtime_field_requirements = ${JSON.stringify(runtime_field_requirements)};
-const run_process_names = ${JSON.stringify(['Sessions', 'Sales order entry', 'Release holds', 'Print acknowledgment', 'Build load', 'Approve load', 'Trailer and seal', 'Pick confirm', 'Confirm load', 'Freight update', 'Allocate freight to revenue business unit', 'Update preference on billable freight', 'Invoice edit', 'Print invoice domestic', 'Sales update'])};
+const run_process_names = ${JSON.stringify(["Sessions", "Sales order entry", "Release holds", "Print acknowledgment", "Build load", "Approve load", "Trailer and seal", "Pick confirm", "Confirm load", "Freight update", "Allocate freight to revenue business unit", "Update preference on billable freight", "Invoice edit", "Print invoice domestic", "Sales update"])};
 const run_controls = document.createElement('div'); run_controls.className = 'run_controls';
 const stop_run = document.createElement('button'); stop_run.id = 'stop_run'; stop_run.className = 'run_control stop_control'; stop_run.textContent = 'Stop'; stop_run.hidden = true;
 const abort_run = document.createElement('button'); abort_run.id = 'abort_run'; abort_run.className = 'run_control abort_control'; abort_run.textContent = 'Abort'; abort_run.hidden = true;
 run_controls.append(stop_run, abort_run); by_id('return_to_run').before(run_controls);
 const stop_notice = document.createElement('p'); stop_notice.id = 'stop_notice'; stop_notice.hidden = true; stop_notice.setAttribute('role', 'status'); by_id('run_status').after(stop_notice);
-const refresh_workbook = document.createElement('button'); refresh_workbook.id = 'refresh_workbook'; refresh_workbook.className = 'secondary'; refresh_workbook.type = 'button'; refresh_workbook.textContent = '↻ Refresh from Excel'; refresh_workbook.title = 'Reload changes saved in Excel'; by_id('open_excel').after(refresh_workbook);
+const refresh_workbook = document.createElement('button'); refresh_workbook.id = 'refresh_workbook'; refresh_workbook.className = 'secondary'; refresh_workbook.type = 'button'; refresh_workbook.textContent = '↻ Refresh'; refresh_workbook.title = 'Reload changes saved in Excel'; by_id('open_excel').after(refresh_workbook);
 const diagnostics_button = document.createElement('button'); diagnostics_button.id = 'open_diagnostics'; diagnostics_button.className = 'secondary'; diagnostics_button.type = 'button'; diagnostics_button.textContent = 'Open diagnostic files'; diagnostics_button.hidden = true; by_id('result_detail').before(diagnostics_button);
+const brand_logo = document.querySelector('.brand svg');
+if (brand_logo) {
+  const logo_rects = brand_logo.querySelectorAll('rect');
+  logo_rects[0]?.setAttribute('style', 'fill:#ffffff !important');
+  logo_rects.forEach((rect, index) => { if(index > 0) rect.setAttribute('style', 'fill:#111827 !important'); });
+}
 
 const stop_dialog = document.createElement('div'); stop_dialog.id = 'stop_picker'; stop_dialog.className = 'stop_picker'; stop_dialog.hidden = true;
 stop_run.setAttribute('aria-controls', 'stop_picker'); stop_run.setAttribute('aria-expanded', 'false');
