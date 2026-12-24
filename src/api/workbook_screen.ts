@@ -281,7 +281,10 @@ async function check_updates(silent = false) {
     by_id('install_update').hidden = !result.available;
     by_id('update_bubble').hidden = !result.available;
     by_id('check_update').title = result.available ? 'Update ' + result.version + ' available' : 'Check updates';
-    if(!silent) by_id('update_notice').hidden = false;
+    // Background checks stay quiet only when the app is already current. A
+    // real release must always be visible in the top notification so users do
+    // not have to discover it from the sidebar version label.
+    by_id('update_notice').hidden = !result.available && silent;
     if(!result.available && !silent) update_notice_timer = setTimeout(() => { by_id('update_notice').hidden = true; }, 4000);
   } catch(error) { by_id('update_message').textContent = error.message; }
   finally { set_busy(false); }
