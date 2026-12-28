@@ -1,5 +1,6 @@
 import { expect, test, type Page, type FrameLocator, type Locator } from '@playwright/test';
 import { jde_locators } from '../common/locators';
+import { is_jde_navigation_interruption } from './jde_messages';
 
 /** loading checks used by every process, in either browser session. */
 export class LoadingPage {
@@ -13,23 +14,26 @@ export class LoadingPage {
     const shell_busy = this.page.locator(jde_locators.progress_indicators)
       .or(this.page.getByRole('cell', { name: 'loading...', exact: true }))
       .filter({ visible: true });
-    // Do not retain a frame-dependent loader locator across an iframe replacement.
-    // A FrameLocator is live, so a detached application can otherwise leave a
-    // count() operation pending until the outer Playwright test timeout.
-    const has_frame = frame && await frame.owner().count() > 0;
-    const application_busy = has_frame ? frame.locator(jde_locators.progress_indicators).filter({ visible: true }) : undefined;
+    // Keep a live FrameLocator and resolve its owner on each pass. JDE may
+    // replace the iframe while this method is polling a form transition.
     try {
       await expect.poll(async () => {
         // Recheck both scopes on each pass: a new shell loader can appear while
         // the application is still busy, after the previous shell loader hid.
-        const counts = await Promise.race<readonly [number, number] | undefined>([
-          Promise.all([shell_busy.count(), application_busy?.count() ?? 0]),
-          new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), 10_000)),
-        ]);
-        // A frame replacement can temporarily prevent a locator snapshot from
-        // completing. Retry the read inside the bounded idle poll; do not turn
-        // that transient state into a business-action failure.
-        return counts ? counts[0] + counts[1] : undefined;
+        try {
+          const owner = frame ? frame.owner() : undefined;
+          const has_frame = owner ? await owner.count() > 0 : false;
+          const [shell_count, application_count] = await Promise.all([
+            shell_busy.count(),
+            has_frame && frame ? frame.locator(jde_locators.progress_indicators).filter({ visible: true }).count() : 0,
+          ]);
+          return shell_count + application_count;
+        } catch (error) {
+          // Only document/frame replacement is transient. Other Playwright or
+          // browser errors must retain their original failure semantics.
+          if (is_jde_navigation_interruption(error)) return undefined;
+          throw error;
+        }
       }, { timeout: 60_000, message: 'Wait for all JDE shell and application loading to finish' }).toBe(0);
     } catch (error) {
       if (error instanceof Error && error.message.includes('Wait for all JDE shell and application loading to finish')) {
