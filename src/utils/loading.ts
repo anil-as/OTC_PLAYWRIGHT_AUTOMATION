@@ -25,7 +25,7 @@ export class LoadingPage {
         const counts = await Promise.race([
           Promise.all([shell_busy.count(), application_busy?.count() ?? 0]),
           new Promise<readonly [number, number]>((_resolve, reject) =>
-            setTimeout(() => reject(new Error('JDE loading indicator read did not complete; application frame may have been replaced.')), 2_000)),
+            setTimeout(() => reject(new Error('JDE loading indicator read did not complete; application frame may have been replaced.')), 10_000)),
         ]);
         return counts[0] + counts[1];
       }, { timeout: 60_000, message: 'Wait for all JDE shell and application loading to finish' }).toBe(0);
