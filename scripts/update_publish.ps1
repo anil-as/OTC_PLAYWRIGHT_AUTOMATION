@@ -51,7 +51,7 @@ if ($object_exit -eq 0) {
     aws s3 cp $installer "s3://$bucket/$key" --profile $profile --region $region --content-type application/octet-stream --cache-control 'public,max-age=31536000,immutable' --metadata "sha256=$sha256" --only-show-errors
     if ($LASTEXITCODE -ne 0) { throw 'Installer upload failed. Latest release was not changed.' }
 } else { throw 'Could not inspect the existing release; nothing was published.' }
-$payload = @{ version=$version; url="$release_root" + "releases/$version/otc_setup.exe"; sha256=$sha256; length=(Get-Item -LiteralPath $installer).Length; commit=$manifest.commit; notes='Verified desktop release from tested CI build.' } | ConvertTo-Json -Compress
+$payload = @{ version=$version; url="$release_root" + "releases/$version/otc_setup.exe"; sha256=$sha256; length=(Get-Item -LiteralPath $installer).Length; commit=$manifest.commit } | ConvertTo-Json -Compress
 $bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
 $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
 $rsa.PersistKeyInCsp = $false
