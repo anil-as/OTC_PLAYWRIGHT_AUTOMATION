@@ -22,12 +22,14 @@ export class LoadingPage {
       await expect.poll(async () => {
         // Recheck both scopes on each pass: a new shell loader can appear while
         // the application is still busy, after the previous shell loader hid.
-        const counts = await Promise.race([
+        const counts = await Promise.race<readonly [number, number] | undefined>([
           Promise.all([shell_busy.count(), application_busy?.count() ?? 0]),
-          new Promise<readonly [number, number]>((_resolve, reject) =>
-            setTimeout(() => reject(new Error('JDE loading indicator read did not complete; application frame may have been replaced.')), 10_000)),
+          new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), 10_000)),
         ]);
-        return counts[0] + counts[1];
+        // A frame replacement can temporarily prevent a locator snapshot from
+        // completing. Retry the read inside the bounded idle poll; do not turn
+        // that transient state into a business-action failure.
+        return counts ? counts[0] + counts[1] : undefined;
       }, { timeout: 60_000, message: 'Wait for all JDE shell and application loading to finish' }).toBe(0);
     } catch (error) {
       if (error instanceof Error && error.message.includes('Wait for all JDE shell and application loading to finish')) {
