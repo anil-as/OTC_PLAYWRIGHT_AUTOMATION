@@ -12,12 +12,12 @@ export class LoadingPage {
     // checking the same indicator twice. Locators also track replacement nodes.
     const shell_busy = this.page.locator(jde_locators.progress_indicators)
       .or(this.page.getByRole('cell', { name: 'loading...', exact: true }))
-      .locator(':visible');
+      .filter({ visible: true });
     // Do not retain a frame-dependent loader locator across an iframe replacement.
     // A FrameLocator is live, so a detached application can otherwise leave a
     // count() operation pending until the outer Playwright test timeout.
     const has_frame = frame && await frame.owner().count() > 0;
-    const application_busy = has_frame ? frame.locator(`${jde_locators.progress_indicators}:visible`) : undefined;
+    const application_busy = has_frame ? frame.locator(jde_locators.progress_indicators).filter({ visible: true }) : undefined;
     try {
       await expect.poll(async () => {
         // Recheck both scopes on each pass: a new shell loader can appear while
@@ -48,7 +48,7 @@ export class LoadingPage {
 
   /** Read at most ten visible indicator geometries per scope; exclude text, values, URLs and user attributes. */
   async read_loading_diagnostics(frame?: FrameLocator) {
-    const snapshot = async (indicators: Locator) => indicators.locator(':visible').evaluateAll(elements => ({
+    const snapshot = async (indicators: Locator) => indicators.filter({ visible: true }).evaluateAll(elements => ({
       count: elements.length,
       indicators: elements.slice(0, 10).map(element => {
         const box = element.getBoundingClientRect();
