@@ -12,14 +12,21 @@ export class LoadingPage {
     // checking the same indicator twice. Locators also track replacement nodes.
     const shell_busy = this.page.locator(jde_locators.progress_indicators)
       .or(this.page.getByRole('cell', { name: 'loading...', exact: true }))
-      .filter({ visible: true });
+      .locator(':visible');
+    // Do not retain a frame-dependent loader locator across an iframe replacement.
+    // A FrameLocator is live, so a detached application can otherwise leave a
+    // count() operation pending until the outer Playwright test timeout.
     const has_frame = frame && await frame.owner().count() > 0;
-    const application_busy = has_frame ? frame.locator(jde_locators.progress_indicators).filter({ visible: true }) : undefined;
+    const application_busy = has_frame ? frame.locator(`${jde_locators.progress_indicators}:visible`) : undefined;
     try {
       await expect.poll(async () => {
         // Recheck both scopes on each pass: a new shell loader can appear while
         // the application is still busy, after the previous shell loader hid.
-        const counts = await Promise.all([shell_busy.count(), application_busy?.count() ?? 0]);
+        const counts = await Promise.race([
+          Promise.all([shell_busy.count(), application_busy?.count() ?? 0]),
+          new Promise<readonly [number, number]>((_resolve, reject) =>
+            setTimeout(() => reject(new Error('JDE loading indicator read did not complete; application frame may have been replaced.')), 2_000)),
+        ]);
         return counts[0] + counts[1];
       }, { timeout: 60_000, message: 'Wait for all JDE shell and application loading to finish' }).toBe(0);
     } catch (error) {
@@ -41,7 +48,7 @@ export class LoadingPage {
 
   /** Read at most ten visible indicator geometries per scope; exclude text, values, URLs and user attributes. */
   async read_loading_diagnostics(frame?: FrameLocator) {
-    const snapshot = async (indicators: Locator) => indicators.filter({ visible: true }).evaluateAll(elements => ({
+    const snapshot = async (indicators: Locator) => indicators.locator(':visible').evaluateAll(elements => ({
       count: elements.length,
       indicators: elements.slice(0, 10).map(element => {
         const box = element.getBoundingClientRect();
