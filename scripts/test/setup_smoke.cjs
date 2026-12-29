@@ -96,7 +96,7 @@ test('installer rejects corrupt components, unsafe archives and cancelled stagin
 
 test('Windows DPAPI encrypts, replaces and clears saved credentials; corruption fails closed', async () => {
   const directory = fixture();
-  const { create_credential_vault } = require('../release/desktop_app/dist/server/src/credential_vault');
+  const { create_credential_vault } = require('../../release/desktop_app/dist/server/src/credential_vault');
   const vault = create_credential_vault(directory);
   const credentials = { user_id:'fixture_user',password:'fixture_password_not_real' };
   assert.equal(await vault.load(),undefined);

@@ -6,7 +6,7 @@ const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
-  const { create_api } = require('../dist/server/src/app.js');
+  const { create_api } = require('../../dist/server/src/app.js');
 const { verify_manifest } = require('../build/build_manifest.cjs');
 
 test('desktop retries a window close deferred by an active update check', () => {
@@ -97,7 +97,7 @@ test('packaged Chromium verifies sign-in against a local JDE fixture through the
   });
   fixture.listen(0, '127.0.0.1'); await once(fixture, 'listening');
   t.after(() => new Promise((resolve, reject) => fixture.close(error => error ? reject(error) : resolve())));
-  const { create_playwright_runner } = require('../release/desktop_app/dist/server/src/local_execution');
+  const { create_playwright_runner } = require('../../release/desktop_app/dist/server/src/local_execution');
   const output_directory = fs.mkdtempSync(path.resolve('test_results/desktop_login_'));
   const runner = create_playwright_runner(`http://127.0.0.1:${fixture.address().port}/login`);
   await runner({ action: 'login', credentials: { user_id: 'fixture_user', password: 'fixture_password_not_real' }, output_directory });

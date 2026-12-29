@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { parse_run_selection, validate_runtime_inputs } = require('../../dist/workflows/otc/48/run_selection');
+const { parse_run_selection, validate_runtime_inputs } = require('../../dist/src/workflows/otc/48/run_selection');
 
 test('normalizes steps and preserves per-case identifiers, including leading zeros', () => {
   const input = parse_run_selection({steps:[15,14,8,8],runtime_inputs:[{test_no:'001',order_number:'000123'},{test_no:'2',order_number:'456'}]});

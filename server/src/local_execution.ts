@@ -3,7 +3,7 @@
 import { validate_runtime_inputs } from '../../src/workflows/otc/48/run_selection';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
-import { resolve, join } from 'node:path';
+import { dirname, resolve, join } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, renameSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { ApiStore, type JobInput, type JobRecord } from './store';
@@ -37,6 +37,17 @@ class LocalRunError extends Error {
 /** Launch only root-config login/workflow tags. Secrets go through the child's environment, never argv or files. */
 export const run_local_playwright = create_playwright_runner();
 
+function find_runner_root() {
+  let directory = resolve(__dirname);
+  for (let depth = 0; depth < 5; depth++) {
+    if (existsSync(join(directory, 'playwright.config.ts')) && existsSync(join(directory, 'node_modules/playwright/cli.js'))) return directory;
+    const parent = dirname(directory);
+    if (parent === directory) break;
+    directory = parent;
+  }
+  throw new Error('Packaged Playwright configuration or runtime is missing. Reinstall the complete desktop application.');
+}
+
 /** Tests may override the target; desktop requests use the locally configured active environment. */
 export function create_playwright_runner(login_url?: string): LocalRunner {
  return async request => {
@@ -57,7 +68,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
     }
     request.on_verification?.('Verifying your JDE credentials securely…');
   }
-  const root = resolve(__dirname, '../..');
+  const root = find_runner_root();
   if (existsSync(join(root, 'build_manifest.json'))) {
     const identity = require(join(root, 'scripts/build/build_manifest.cjs')).verify_manifest(root);
     request.on_activity?.(`[Build] Version ${identity.version}; commit ${identity.commit}; local changes ${identity.dirty}. Packaged files verified.`);

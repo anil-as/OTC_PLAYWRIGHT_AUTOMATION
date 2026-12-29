@@ -6,7 +6,7 @@ const { Parser, AstBuilder, GherkinClassicTokenMatcher } = require('@cucumber/gh
 const { IdGenerator } = require('@cucumber/messages');
 
 // Validate optional adapters without importing them or starting a live workflow.
-const project_root = path.resolve(__dirname, '..');
+const project_root = path.resolve(__dirname, '..', '..');
 const feature_directory = path.join(project_root, 'src/features/otc/48');
 const step_directory = path.join(project_root, 'src/steps');
 const definitions = new Map();
