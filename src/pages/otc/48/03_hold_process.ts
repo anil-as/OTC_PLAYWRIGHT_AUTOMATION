@@ -280,6 +280,10 @@ export class HoldProcess {
     this.prepared_lots = [];
     const browser = this.main_page.context().browser();
     if (!browser) throw new Error('A browser is required to create the secondary JDE session.');
+    // JDE can reject overlapping sign-ins that reuse the same account. Finish
+    // the primary authentication before starting the secondary session login.
+    await new JdeSession(this.main_page).login();
+    console.info('[Main Session] Logged in and ready for Sales Order Entry.');
     this.secondary_context = await browser.newContext();
     // Manually created contexts do not inherit the test fixture's action deadline.
     this.secondary_context.setDefaultTimeout(30_000);
@@ -364,9 +368,7 @@ export class HoldProcess {
         await this.password_page!.prepare();
         console.info('[Secondary Session] Hold password lookup is ready.');
       })().then(() => ({}), error => ({ error }));
-      // Return the main page as soon as its own login completes in background mode.
-      await new JdeSession(this.main_page).login();
-      console.info('[Main Session] Logged in and ready for Sales Order Entry.');
+      // Inventory preparation now runs in the background after primary login.
       if (!background) await this.wait_for_preparation();
     } catch (error) {
       await this.close();

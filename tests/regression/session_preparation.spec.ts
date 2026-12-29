@@ -46,16 +46,25 @@ test('returns the main session while secondary login is pending and preserves ba
   const original_prepare = LotPreparation.prototype.prepare;
   LotPreparation.prototype.prepare = async () => [];
   const calls: string[] = [];
+  let active_logins = 0;
+  let maximum_active_logins = 0;
   let reject_secondary!: (error: Error) => void;
   const secondary_login = new Promise<void>((_, reject) => { reject_secondary = reject; });
   JdeSession.prototype.login = async function (session = 'primary') {
     calls.push(session);
-    if (session === 'secondary') await secondary_login;
+    active_logins += 1;
+    maximum_active_logins = Math.max(maximum_active_logins, active_logins);
+    try {
+      if (session === 'secondary') await secondary_login;
+    } finally {
+      active_logins -= 1;
+    }
   };
   const holds = new HoldProcess(page);
   try {
     await holds.start(session_input(), true);
-    expect(calls).toEqual(expect.arrayContaining(['primary', 'secondary']));
+    expect(calls).toEqual(['primary', 'secondary']);
+    expect(maximum_active_logins).toBe(1);
     expect(calls).not.toContain('third');
     expect(holds.get_lot_preparation_results()).toEqual([]);
     reject_secondary(new Error('Secondary login rejected'));
