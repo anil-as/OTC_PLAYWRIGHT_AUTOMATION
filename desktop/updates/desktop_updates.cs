@@ -22,7 +22,7 @@ internal static class DesktopUpdates
 {
     // Framework-compiler defaults can negotiate obsolete TLS even on a modern Windows runtime.
     static DesktopUpdates() { System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12; }
-    internal const string current_version = "0.4.23";
+    internal const string current_version = "0.4.24";
     internal const string release_root = "https://otc-server-releases-anil-2026.s3.ap-southeast-2.amazonaws.com/updates/";
 
     internal static DesktopUpdate verify(byte[] envelope, string public_key)

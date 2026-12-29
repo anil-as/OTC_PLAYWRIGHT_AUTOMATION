@@ -22,6 +22,10 @@ internal static class CredentialVault
                 byte[] clear = Encoding.UTF8.GetBytes(value);
                 byte[] encrypted;
                 try { encrypted = ProtectedData.Protect(clear, entropy, DataProtectionScope.CurrentUser); }
+                catch (CryptographicException) {
+                    Console.Error.Write("Current-user Windows DPAPI is unavailable in this process context.");
+                    return 2;
+                }
                 finally { Array.Clear(clear, 0, clear.Length); }
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
                 string temporary = file + "." + Guid.NewGuid().ToString("N");

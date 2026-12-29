@@ -420,8 +420,8 @@ export class BatchReport {
     const first_row = typeof criteria[0].row === 'number' ? criteria[0].row : criteria[0].row[0];
     await this.messages.action_and_continue(
       () => options.submit_selection ? options.submit_selection(this.form) : options.selection_submit === 'button'
-        ? this.form.click_button('Submit (Ctrl + Shift + U)')
-        : this.form.act(() => this.form.frame.locator('a').filter({ hasText: /^Submit$/ }).click()),
+        ? this.form.submit_button('Submit (Ctrl + Shift + U)')
+        : this.form.submit_link('Submit'),
       () => options.selection_ready ? options.selection_ready(this.form)
         : this.form.frame.locator(`#RightOperand${first_row}`).isVisible(), `open ${config.program} data selection`);
     await options.prepare_selection?.(this.form, this.messages);

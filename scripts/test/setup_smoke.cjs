@@ -94,13 +94,19 @@ test('installer rejects corrupt components, unsafe archives and cancelled stagin
   assert.equal(fs.existsSync(path.join(directory,'program/versions/escaped.txt')),false);
 });
 
-test('Windows DPAPI encrypts, replaces and clears saved credentials; corruption fails closed', async () => {
+test('Windows DPAPI encrypts, replaces and clears saved credentials; corruption fails closed', async t => {
   const directory = fixture();
   const { create_credential_vault } = require('../../release/desktop_app/dist/server/src/credential_vault');
   const vault = create_credential_vault(directory);
   const credentials = { user_id:'fixture_user',password:'fixture_password_not_real' };
   assert.equal(await vault.load(),undefined);
-  await vault.save(credentials);
+  try { await vault.save(credentials); }
+  catch (error) {
+    if (/exited with code 2\. Current-user Windows DPAPI is unavailable in this process context\./.test(String(error))) {
+      return t.skip('This Windows runner cannot access current-user DPAPI from its process context.');
+    }
+    throw error;
+  }
   assert.equal(fs.readFileSync(path.join(directory,'jde_credentials.bin')).includes(Buffer.from(credentials.password)),false);
   assert.deepEqual(await vault.load(),credentials);
   const replacement = { user_id:'replacement',password:'replacement_password' };
