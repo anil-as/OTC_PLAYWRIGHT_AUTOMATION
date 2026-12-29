@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in healer_demo.spec.ts.
+
 import { test, expect } from '@playwright/test';
 
 // Local maintenance exercise: a DOM id changed but the business control did not.

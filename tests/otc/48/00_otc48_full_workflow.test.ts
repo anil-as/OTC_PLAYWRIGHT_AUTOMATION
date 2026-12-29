@@ -1,3 +1,5 @@
+// File role: Runs the live OTC48 Playwright workflow entry point.
+
 import { run_selected_processes } from '../../../src/workflows/otc/48/selected_processes';
 import { parse_run_selection } from '../../../src/workflows/otc/48/run_selection';
 // Full workflow and independent process tests share actions in this file.

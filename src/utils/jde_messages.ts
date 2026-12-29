@@ -1,9 +1,12 @@
+// File role: Provides shared workflow utility behavior in jde_messages.ts.
+
 import { expect } from '@playwright/test';
 import type { JdeForm } from '../common/form';
 import type { Page } from '@playwright/test';
 import { jde_locators } from '../common/locators';
 
 /** Only document-replacement errors are safe to retry as reads, never as submissions. */
+// Shared: Yes — forms use this narrow classifier for transient navigation reads.
 export function is_jde_navigation_interruption(error: unknown): boolean {
   return /Execution context was destroyed|Frame was detached|frame was detached/.test(String(error));
 }
@@ -27,6 +30,7 @@ export type JdeMessageForm = Pick<JdeForm, 'wait_for_idle' | 'submit_button' | '
 };
 
 /** Error-first submission handling shared by header and detail submission stages. */
+// Shared: Yes — use this processor for JDE message checks and guarded actions.
 export class JdeMessageProcessor {
   constructor(
     private readonly form: JdeMessageForm,

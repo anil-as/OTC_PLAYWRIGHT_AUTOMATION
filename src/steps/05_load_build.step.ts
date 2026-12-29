@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in 05_load_build.step.ts.
+
 import { createBdd } from 'playwright-bdd';
 import { expect, type Page } from '@playwright/test';
 import { LoadBuildPage } from '../pages/otc/48/05_load_build';

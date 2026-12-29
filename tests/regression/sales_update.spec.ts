@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in sales_update.spec.ts.
+
 import { expect, test } from '@playwright/test';
 import { SalesUpdatePage } from '../../src/pages/otc/48/15_sales_update';
 

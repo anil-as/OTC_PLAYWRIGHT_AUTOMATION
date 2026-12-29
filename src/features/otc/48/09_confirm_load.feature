@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 09_confirm_load.feature.
+
 @confirm_load
 Feature: 09 - Submit load confirmation
   Confirmation follows readable form transitions rather than a fixed number of OK clicks.

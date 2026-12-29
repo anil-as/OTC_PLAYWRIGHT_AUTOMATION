@@ -1,3 +1,5 @@
+// File role: Coordinates OTC48 workflow behavior in run_selection.ts.
+
 /** Runtime identifiers belong to one Excel case; never reuse them across selected cases. */
 export interface RuntimeInput {
   test_no: string; order_number: string; load_number: string; hold_code: string;

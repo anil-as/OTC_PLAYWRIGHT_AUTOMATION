@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in invoice_reports.spec.ts.
+
 import { expect, test, type Page } from '@playwright/test';
 import { InvoiceEditPage } from '../../src/pages/otc/48/13_invoice_edit';
 import { PrintInvoiceDomesticPage } from '../../src/pages/otc/48/14_print_invoice_domestic';

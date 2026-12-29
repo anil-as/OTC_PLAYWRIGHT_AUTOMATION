@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in jde_navigation.spec.ts.
+
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { JdeForm } from '../../src/common/form';
 import { JdePopupForm } from '../../src/common/form';

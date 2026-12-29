@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in 03_hold_process.step.ts.
+
 import { createBdd } from 'playwright-bdd';
 import { expect, type Page } from '@playwright/test';
 import { HoldProcess } from '../pages/otc/48/03_hold_process';

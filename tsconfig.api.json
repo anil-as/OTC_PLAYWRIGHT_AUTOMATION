@@ -2,11 +2,11 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
-    "rootDir": "src",
+    "rootDir": ".",
     "outDir": "dist",
     "declaration": false,
     "sourceMap": false
   },
-  "include": ["src/api/**/*.ts"],
+  "include": ["server/src/**/*.ts", "src/config/jde.ts", "src/config/otc/48.config.ts", "src/workflows/otc/48/run_selection.ts", "src/workflows/otc/48/simulated_job.ts", "src/utils/excel_reader.ts"],
   "exclude": ["node_modules", "dist"]
 }

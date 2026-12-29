@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in loading.step.ts.
+
 import { createBdd } from 'playwright-bdd';
 import { LoadingPage } from '../utils/loading';
 

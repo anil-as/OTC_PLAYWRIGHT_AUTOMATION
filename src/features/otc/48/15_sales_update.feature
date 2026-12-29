@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 15_sales_update.feature.
+
 @sales_update
 Feature: 15 - Submit Sales Update
   The full workflow reaches this process after Invoice Edit and domestic printing are acknowledged.

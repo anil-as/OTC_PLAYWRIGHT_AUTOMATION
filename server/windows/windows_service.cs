@@ -1,3 +1,5 @@
+// File role: Installs or hosts the standalone Windows service in windows_service.cs.
+
 using System;
 using System.Diagnostics;
 using System.IO;

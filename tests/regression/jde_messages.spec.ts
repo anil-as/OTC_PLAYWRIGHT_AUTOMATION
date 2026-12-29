@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in jde_messages.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { JdeForm } from '../../src/common/form';
 import { JdeMessageProcessor } from '../../src/utils/jde_messages';

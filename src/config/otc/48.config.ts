@@ -1,3 +1,5 @@
+// File role: Defines JDE environment or OTC48 program configuration in 48.config.ts.
+
 import { resolve } from 'node:path';
 
 /** One Header sheet row per TestNo. Identifiers stay strings to preserve leading zeros. */

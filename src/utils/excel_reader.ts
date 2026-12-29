@@ -1,3 +1,5 @@
+// File role: Provides shared workflow utility behavior in excel_reader.ts.
+
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as XLSX from 'xlsx';

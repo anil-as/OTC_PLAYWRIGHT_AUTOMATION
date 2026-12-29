@@ -1,3 +1,5 @@
+// File role: Checks locator-healing support in check.cjs.
+
 // Validation for AI-assisted maintenance. This command does not call an AI or edit code.
 const { spawnSync: spawn_sync } = require('node:child_process');
 const { existsSync: exists_sync, mkdirSync: mkdir_sync, readFileSync: read_file_sync, realpathSync: realpath_sync, writeFileSync: write_file_sync } = require('node:fs');

@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in load_build_selection.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { LoadBuildPage } from '../../src/pages/otc/48/05_load_build';
 

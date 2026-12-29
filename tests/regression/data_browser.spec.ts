@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in data_browser.spec.ts.
+
 import { test, expect, type Browser } from '@playwright/test';
 import { ThirdSession } from '../../src/common/session';
 

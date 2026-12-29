@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in confirm_load.spec.ts.
+
 import { test, expect, type FrameLocator } from '@playwright/test';
 import { ConfirmLoadPage } from '../../src/pages/otc/48/09_confirm_load';
 

@@ -1,11 +1,13 @@
+// File role: Verifies local backend API behavior in local_execution.test.cjs.
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { once } = require('node:events');
 const XLSX = require('xlsx');
-const { create_api } = require('../../dist/api/app');
-const { sample_workbook } = require('../../dist/api/workbooks');
+const { create_api } = require('../../dist/server/src/app');
+const { sample_workbook } = require('../../dist/server/src/workbooks');
 const token = 'local-execution-fixture-token-not-a-secret';
 async function fixture(t, runner, credential_vault) {
   fs.mkdirSync('test_results/api', { recursive: true });
@@ -118,7 +120,7 @@ test('failed login does not authenticate and failed business work is never retri
   assert.equal(repeated.body.job.status, 'failed'); assert.equal(calls, 1);
   assert.equal((await request('/local/session')).body.authenticated, true);
   await api.close();
-  const { ApiStore } = require('../../dist/api/store');
+  const { ApiStore } = require('../../dist/server/src/store');
   const store = new ApiStore(path.join(directory, 'jobs.sqlite'));
   const job = store.get_job(first.body.job.id); job.status = 'running'; store.update_job(job, 'Fixture interrupted process'); store.close();
   const restarted = create_api({ data_directory: directory, token, local_runner: async () => { calls++; } });
@@ -188,9 +190,9 @@ test('native workbook source is restricted, refresh reads edits and settings sur
 });
 
 async function verification_fixture(t, runner, vault) {
-  const { ApiStore } = require('../../dist/api/store');
-  const { Workbooks } = require('../../dist/api/workbooks');
-  const { LocalExecution } = require('../../dist/api/local_execution');
+  const { ApiStore } = require('../../dist/server/src/store');
+  const { Workbooks } = require('../../dist/server/src/workbooks');
+  const { LocalExecution } = require('../../dist/server/src/local_execution');
   fs.mkdirSync('test_results/api', {recursive:true});
   const directory = fs.mkdtempSync(path.resolve('test_results/api/verification_'));
   const store = new ApiStore(path.join(directory,'jobs.sqlite'));
@@ -225,7 +227,7 @@ test('JDE environment URLs persist and the selected URL reaches login and workfl
   assert.equal(started.job.status, 'completed');
   assert.deepEqual(calls.map(request => [request.action, request.jde_url]), [['login', urls.PY], ['workflow', urls.PY]]);
 
-  const {LocalExecution} = require('../../dist/api/local_execution');
+  const {LocalExecution} = require('../../dist/server/src/local_execution');
   const restored = new LocalExecution(store, workbooks, directory, runner);
   assert.equal(restored.status().jde_environment, 'PY');
   assert.deepEqual(restored.status().jde_urls, urls);
@@ -316,7 +318,7 @@ test('selected runs validate every case and preserve inputs across an idempotent
 
 test('connection verification retries only the read-only probe three times and aborts before login', async t => {
   const { createServer } = require('node:http');
-  const { create_playwright_runner } = require('../../dist/api/local_execution');
+  const { create_playwright_runner } = require('../../dist/server/src/local_execution');
   let probes = 0;
   const server = createServer((request, response) => { probes++; response.writeHead(503); response.end(); });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');

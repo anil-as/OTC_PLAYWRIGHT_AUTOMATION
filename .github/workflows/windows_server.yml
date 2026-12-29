@@ -1,3 +1,5 @@
+# File role: Defines CI build and smoke checks for the Windows server package.
+
 name: Windows server simulation package
 on:
   workflow_call:

@@ -1,3 +1,5 @@
+# File role: Generates project technical documentation from source references.
+
 """Build the project handbook as a dependency-free, editable OOXML Word document.
 
 Run from any directory: python docs/generate_technical_documentation.py

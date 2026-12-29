@@ -1,3 +1,5 @@
+// File role: Implements JDE page interactions for the OTC48 process in 11_allocate_freight_to_revenue_business_unit.ts.
+
 import { expect, type Page } from '@playwright/test';
 import { otc48_config } from '../../../config/otc/48.config';
 import { BatchReport, JdePopupForm, report_numbers } from '../../../common/form';

@@ -1,3 +1,5 @@
+// File role: Provides shared workflow utility behavior in lot_hold_removal.ts.
+
 import { expect, type Page } from '@playwright/test';
 import { JdeForm } from '../common/form';
 import { FastpathPage } from './fastpath';

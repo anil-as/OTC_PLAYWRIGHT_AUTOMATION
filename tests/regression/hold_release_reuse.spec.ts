@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in hold_release_reuse.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { HoldReleasePage } from '../../src/pages/otc/48/03_hold_process';
 import { FastpathPage } from '../../src/utils/fastpath';

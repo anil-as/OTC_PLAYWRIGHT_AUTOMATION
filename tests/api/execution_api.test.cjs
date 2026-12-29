@@ -1,3 +1,5 @@
+// File role: Verifies local backend API behavior in execution_api.test.cjs.
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,9 +8,9 @@ const { once } = require('node:events');
 const { randomUUID } = require('node:crypto');
 const http = require('node:http');
 const XLSX = require('xlsx');
-const { create_api } = require('../../dist/api/app.js');
-const { sample_workbook } = require('../../dist/api/workbooks.js');
-const { ApiStore } = require('../../dist/api/store.js');
+const { create_api } = require('../../dist/server/src/app.js');
+const { sample_workbook } = require('../../dist/server/src/workbooks.js');
+const { ApiStore } = require('../../dist/server/src/store.js');
 
 const token = 'local-test-token-that-is-not-a-real-credential';
 const excel_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -17,7 +19,7 @@ const artifact_root = path.resolve('test_results/api');
 test('in-app edits create validated snapshots without changing the original workbook', async () => {
   fs.mkdirSync(artifact_root, { recursive: true });
   const directory = fs.mkdtempSync(path.join(artifact_root, 'editor_'));
-  const { Workbooks } = require('../../dist/api/workbooks.js');
+  const { Workbooks } = require('../../dist/server/src/workbooks.js');
   const store = new ApiStore(path.join(directory, 'store.sqlite'));
   try {
     const workbooks = new Workbooks(store, directory);

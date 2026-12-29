@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 03_hold_process.feature.
+
 @hold_process
 Feature: 03 - Release sales order holds
   A hold password belongs to its hold code and branch.

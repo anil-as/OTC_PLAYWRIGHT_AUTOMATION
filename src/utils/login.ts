@@ -1,3 +1,5 @@
+// File role: Provides shared workflow utility behavior in login.ts.
+
 import { LoadingPage } from './loading';
 
 /** login screen controls; JdeSession supplies the URL/credentials and checks the dashboard. */

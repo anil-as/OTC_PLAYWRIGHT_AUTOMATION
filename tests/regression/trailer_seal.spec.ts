@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in trailer_seal.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';

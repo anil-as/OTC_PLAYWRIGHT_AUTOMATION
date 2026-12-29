@@ -1,3 +1,5 @@
+// File role: Implements JDE page interactions for the OTC48 process in 08_pick_confirm.ts.
+
 import { expect, type Page } from '@playwright/test';
 import { otc48_config } from '../../../config/otc/48.config';
 import { JdeForm } from '../../../common/form';

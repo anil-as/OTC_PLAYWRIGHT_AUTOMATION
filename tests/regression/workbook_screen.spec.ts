@@ -1,9 +1,11 @@
+// File role: Verifies simulated OTC workflow behavior in workbook_screen.spec.ts.
+
 import { test as base, expect } from '@playwright/test';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import * as XLSX from 'xlsx';
-import { create_api } from '../../src/api/app';
-import { sample_workbook } from '../../src/api/workbooks';
+import { create_api } from '../../server/src/app';
+import { sample_workbook } from '../../server/src/workbooks';
 
 const test = base.extend<{ workbook_service: string }>({
   workbook_service: async ({ context }, use, test_info) => {

@@ -1,3 +1,5 @@
+# File role: Defines the CI workflow for desktop build and smoke verification.
+
 name: Local desktop installer build
 
 on:
@@ -30,8 +32,8 @@ jobs:
       - name: API tests for standalone builds
         if: ${{ !inputs.api_tests_verified }}
         run: npm run api_test
-      - run: node --test scripts/local_reporter_test.cjs
-      - run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/update_test.ps1
+      - run: node --test scripts/test/local_reporter_test.cjs
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/update_test.ps1
       - run: npm run setup_build
       - name: Build integrity safeguards
         run: npm run build_manifest_test

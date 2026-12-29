@@ -1,3 +1,5 @@
+# File role: Installs or hosts the standalone Windows service in install_server.ps1.
+
 # Run from an elevated PowerShell session on the Windows server.
 # This installs only the loopback simulation service; no inbound firewall rules are added.
 #Requires -RunAsAdministrator

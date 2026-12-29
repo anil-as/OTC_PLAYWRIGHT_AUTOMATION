@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in workflow_batch.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { stop_after_reached } from '../../src/workflows/otc/48/run_control';

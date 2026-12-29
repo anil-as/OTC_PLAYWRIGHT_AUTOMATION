@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 11_allocate_freight_to_revenue_business_unit.feature.
+
 @allocate_freight
 Feature: 11 - Allocate freight to the revenue business unit
   F4981 is read in the secondary session for each current order.

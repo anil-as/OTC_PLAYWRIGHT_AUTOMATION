@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 00_otc48_workflow.feature.
+
 @otc48
 Feature: 00 - Execute the OTC 48 workflow
   The root Playwright tests execute this specification through the TypeScript workflows.

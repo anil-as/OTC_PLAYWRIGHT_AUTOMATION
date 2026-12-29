@@ -1,3 +1,5 @@
+// File role: Implements JDE page interactions for the OTC48 process in 07_trailer_seal.ts.
+
 import { expect, type Page } from '@playwright/test';
 import { otc48_config, type TrailerSealInput } from '../../../config/otc/48.config';
 import { JdeForm } from '../../../common/form';

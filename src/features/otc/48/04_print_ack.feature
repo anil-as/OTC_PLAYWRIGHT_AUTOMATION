@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 04_print_ack.feature.
+
 @print_ack
 Feature: 04 - Submit sales order acknowledgments
   The full workflow reaches this process after required order holds are released.

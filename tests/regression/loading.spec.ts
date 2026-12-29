@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in loading.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { LoadingPage } from '../../src/utils/loading';
 import { JdeForm } from '../../src/common/form';

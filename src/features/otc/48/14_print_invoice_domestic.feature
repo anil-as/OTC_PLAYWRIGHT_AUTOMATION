@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 14_print_invoice_domestic.feature.
+
 @print_invoice_domestic
 Feature: 14 - Submit domestic invoice printing
   Main-session printing preparation overlaps secondary-session Invoice Edit.

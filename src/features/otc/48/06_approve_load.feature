@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 06_approve_load.feature.
+
 @approve_load
 Feature: 06 - Approve a load
   Approval uses the current case's load and configured acceptance date.

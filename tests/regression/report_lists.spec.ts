@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in report_lists.spec.ts.
+
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { JdeForm, set_literal_list } from '../../src/common/form';
 import { JdeMessageProcessor } from '../../src/utils/jde_messages';

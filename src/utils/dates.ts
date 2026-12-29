@@ -1,3 +1,5 @@
+// File role: Provides shared workflow utility behavior in dates.ts.
+
 // Calendar arithmetic uses UTC so daylight-saving and the host timezone cannot
 // shift a JDE date. JDE dates in this workflow use MM/DD/YYYY.
 export function current_jde_date(): string {

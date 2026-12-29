@@ -1,3 +1,5 @@
+// File role: Coordinates OTC48 workflow behavior in batch.ts.
+
 import type { Page } from '@playwright/test';
 import type { read_workflow_test_cases } from '../../../utils/excel_reader';
 import { HoldProcess } from '../../../pages/otc/48/03_hold_process';

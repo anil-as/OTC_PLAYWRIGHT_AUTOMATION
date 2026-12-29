@@ -1,3 +1,5 @@
+// File role: Provides shared workflow utility behavior in data_browser.ts.
+
 import type { Page } from '@playwright/test';
 import { DataBrowserForm } from '../common/form';
 import { FastpathPage } from './fastpath';

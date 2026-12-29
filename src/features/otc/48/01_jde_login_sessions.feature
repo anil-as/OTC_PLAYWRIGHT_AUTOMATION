@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 01_jde_login_sessions.feature.
+
 @sessions
 Feature: 01 - Prepare JD Edwards sessions
   Sessions are isolated and owned by the workflow.

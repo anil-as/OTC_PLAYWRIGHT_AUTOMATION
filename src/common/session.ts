@@ -1,3 +1,5 @@
+// File role: Provides shared Playwright and JDE foundation behavior in session.ts.
+
 /** Authentication and isolated JDE session lifecycle for reusable workflow setup. */
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { LoginPage } from '../utils/login';
@@ -7,6 +9,7 @@ import { LoadingPage } from '../utils/loading';
 import { jde_login_url as default_login_url } from '../config/jde';
 
 /** Authenticate the supplied Playwright page; the caller keeps that page for subsequent actions. */
+// Shared: Yes — workflow entry points use this for consistent JDE authentication.
 export class JdeSession {
   constructor(private readonly page: Page) {}
 
@@ -44,7 +47,11 @@ export class JdeSession {
       await login_page.verify_dashboard_loaded();
     } catch (error) {
       if (process.env.OTC48_DESKTOP_MODE === '1') {
-        throw new Error(`JDE ${session} sign-in did not complete. Check VPN and credentials.`);
+        const cause = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+        const visible_text = await this.page.locator('body').innerText({ timeout: 2_000 }).catch(() => 'Page unavailable');
+        const redact = (value: string) => [password, user_id].reduce((text, secret) => text.split(secret).join('[redacted]'), value);
+        const details = redact(`JDE ${session} sign-in failed. Cause: ${cause}\nVisible page: ${visible_text.slice(0, 4_000)}`);
+        throw new Error(details);
       }
       // Extra contexts close during workflow cleanup, before Playwright captures
       // the fixture page. Preserve the failing session rather than the main dashboard.
@@ -67,6 +74,7 @@ export class JdeSession {
 }
 
 /** Own an isolated third JDE shell for a temporary workflow task. */
+// Shared: Yes — reuse this isolated-session lifecycle when a workflow needs a temporary session.
 export class ThirdSession {
   private context?: BrowserContext;
   private shell?: Page;

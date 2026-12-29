@@ -1,8 +1,11 @@
+// File role: Provides shared workflow utility behavior in loading.ts.
+
 import { expect, test, type Page, type FrameLocator, type Locator } from '@playwright/test';
 import { jde_locators } from '../common/locators';
 import { is_jde_navigation_interruption } from './jde_messages';
 
 /** loading checks used by every process, in either browser session. */
+// Shared: Yes — all JDE pages should use the aggregated loading checks here.
 export class LoadingPage {
   constructor(protected readonly page: Page) {}
 

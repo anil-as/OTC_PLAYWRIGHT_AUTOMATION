@@ -1,3 +1,5 @@
+// File role: Coordinates OTC48 workflow behavior in run_control.ts.
+
 import { existsSync, readFileSync } from 'node:fs';
 
 /** Check only between processes, never replay or interrupt a business submission.

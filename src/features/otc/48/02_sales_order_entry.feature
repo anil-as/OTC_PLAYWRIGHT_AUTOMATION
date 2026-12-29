@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 02_sales_order_entry.feature.
+
 @sales
 Feature: 02 - Enter a sales order
   Each selected Excel case produces its own order.

@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in load_build_excel.spec.ts.
+
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { test, expect } from '@playwright/test';

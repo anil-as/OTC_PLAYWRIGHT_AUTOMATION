@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 05_load_build.feature.
+
 @load_build
 Feature: 05 - Build a load
   Each selected case uses its own current order and Excel load inputs.

@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 10_freight_update.feature.
+
 @freight_update
 Feature: 10 - Submit Freight Update
   Use the current case's load and Excel Ship To.

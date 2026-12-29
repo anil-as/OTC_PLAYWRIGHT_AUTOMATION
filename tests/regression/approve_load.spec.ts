@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in approve_load.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { ApproveLoadPage } from '../../src/pages/otc/48/06_approve_load';
 

@@ -1,3 +1,5 @@
+// File role: Checks locator-healing support in check.test.cjs.
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { parse_args: parse_args, child_environment: child_environment, assess } = require('./check.cjs');

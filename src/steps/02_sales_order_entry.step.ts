@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in 02_sales_order_entry.step.ts.
+
 import { createBdd } from 'playwright-bdd';
 import type { Page } from '@playwright/test';
 import type { LoadBuildInput, SalesOrderTestData, TrailerSealInput } from '../config/otc/48.config';

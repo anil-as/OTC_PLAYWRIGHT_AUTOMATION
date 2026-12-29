@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in fastpath.step.ts.
+
 import { createBdd } from 'playwright-bdd';
 import { FastpathPage } from '../utils/fastpath';
 

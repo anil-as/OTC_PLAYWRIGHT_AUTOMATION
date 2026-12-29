@@ -1,3 +1,5 @@
+// File role: Configures the root Playwright runner for live OTC48 workflows.
+
 import { defineConfig, devices } from '@playwright/test';
 import { existsSync } from 'node:fs';
 

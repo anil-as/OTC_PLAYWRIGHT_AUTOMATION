@@ -1,3 +1,5 @@
+// File role: Implements JDE page interactions for the OTC48 process in 03_hold_process.ts.
+
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { otc48_config, type SalesOrderTestData } from '../../../config/otc/48.config';
 import { JdeForm } from '../../../common/form';

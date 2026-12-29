@@ -1,3 +1,5 @@
+// File role: Provides shared workflow utility behavior in lot_preparation.ts.
+
 import type { SalesOrderTestData } from '../config/otc/48.config';
 
 export interface LotRequirement {

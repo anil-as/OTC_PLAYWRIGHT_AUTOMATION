@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in session_preparation.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { LotPreparation, lot_requirements } from '../../src/utils/lot_preparation';
 import { JdeSession } from '../../src/common/session';

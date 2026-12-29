@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in pick_confirm.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { PickConfirmPage } from '../../src/pages/otc/48/08_pick_confirm';
 

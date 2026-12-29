@@ -1,3 +1,5 @@
+// File role: Verifies local backend API behavior in run_selection.test.cjs.
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { parse_run_selection, validate_runtime_inputs } = require('../../dist/workflows/otc/48/run_selection');

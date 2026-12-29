@@ -1,3 +1,5 @@
+// File role: Provides shared workflow utility behavior in lot_availability.ts.
+
 import { expect, test, type Page } from '@playwright/test';
 import { JdeForm } from '../common/form';
 import { JdeGrid, type JdeGridRecord } from '../common/grid';

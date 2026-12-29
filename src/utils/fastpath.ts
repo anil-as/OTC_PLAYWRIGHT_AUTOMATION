@@ -1,3 +1,5 @@
+// File role: Provides shared workflow utility behavior in fastpath.ts.
+
 import { expect, type Locator, type Page } from '@playwright/test';
 import { LoadingPage } from './loading';
 import { jde_locators } from '../common/locators';

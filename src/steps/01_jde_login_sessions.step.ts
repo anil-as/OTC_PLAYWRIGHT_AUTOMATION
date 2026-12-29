@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in 01_jde_login_sessions.step.ts.
+
 import { createBdd } from 'playwright-bdd';
 import { JdeSession } from '../common/session';
 import { LoadingPage } from '../utils/loading';

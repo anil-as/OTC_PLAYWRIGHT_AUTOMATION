@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in fastpath.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { FastpathPage } from '../../src/utils/fastpath';
 

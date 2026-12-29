@@ -1,5 +1,8 @@
+// File role: Provides shared Playwright and JDE foundation behavior in locators.ts.
+
 // Centralize DOM contracts observed in the recordings/live application. If a JDE
 // upgrade changes its HTML, update selectors here before changing business flows.
+// Shared: Yes — common JDE shell and form selectors belong here for all pages.
 export const jde_locators = {
   application_frame: 'iframe[name="e1menuAppIframe"]',
   form_text_field: 'input:not([name^="qbe"]), textarea:not([name^="qbe"])',

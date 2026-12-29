@@ -1,3 +1,5 @@
+# File role: Defines CI validation for the Playwright OTC48 project.
+
 name: Simulation CI and local desktop build
 on:
   workflow_dispatch:

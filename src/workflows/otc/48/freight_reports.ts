@@ -1,3 +1,5 @@
+// File role: Coordinates OTC48 workflow behavior in freight_reports.ts.
+
 import { stop_after_reached } from './run_control';
 import type { Page } from '@playwright/test';
 import { report_numbers } from '../../../common/form';

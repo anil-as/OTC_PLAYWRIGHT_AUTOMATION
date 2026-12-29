@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in submission_response.spec.ts.
+
 import { test, expect, type Page } from '@playwright/test';
 import { JdeForm } from '../../src/common/form';
 

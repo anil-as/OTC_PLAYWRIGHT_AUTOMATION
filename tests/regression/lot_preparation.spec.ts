@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in lot_preparation.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { LotPreparation, lot_requirements, normalize_location, quantity_shortfall, type LotInventoryOperations } from '../../src/utils/lot_preparation';
 import type { SalesOrderTestData } from '../../src/config/otc/48.config';

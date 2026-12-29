@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in lot_availability.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { LotAvailabilityCheck } from '../../src/utils/lot_availability';
 import { LotPreparation } from '../../src/utils/lot_preparation';

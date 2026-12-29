@@ -1,3 +1,5 @@
+// File role: Provides shared Playwright and JDE foundation behavior in form.ts.
+
 /** Reusable JDE application, popup and batch-report forms for all workflows. */
 import { expect, type Locator, type Page, type Request } from '@playwright/test';
 import { jde_locators } from './locators';
@@ -6,6 +8,7 @@ import { FastpathPage } from '../utils/fastpath';
 import { JdeMessageProcessor, is_jde_navigation_interruption, type JdeErrorAllowance } from '../utils/jde_messages';
 
 /** Common controls inside JDE's application iframe. Keep screen-specific sequences in pages. */
+// Shared: Yes — pages use this form wrapper for safe field and action handling.
 export class JdeForm {
   readonly frame;
   private readonly loading: LoadingPage;
@@ -193,6 +196,7 @@ export class JdeForm {
 }
 
 /** Page-level equivalent of JdeForm for Data Browser's separate windows. */
+// Shared: Yes — reuse this wrapper for JDE popup forms instead of adding popup helpers in pages.
 export class JdePopupForm {
   readonly error_allowance = undefined;
   readonly frame: Page;
@@ -237,6 +241,7 @@ export class JdePopupForm {
 }
 
 /** Data Browser opens its controls at popup-page level instead of the application iframe. */
+// Shared: Yes — reuse for Data Browser readiness and form actions across workflows.
 export class DataBrowserForm extends LoadingPage {
   constructor(page: Page) { super(page); }
 
@@ -374,6 +379,7 @@ export async function set_literal_list(form: JdeForm, messages: JdeMessageProces
 }
 
 /** One report submission, with explicit literal and output-form destinations. */
+// Shared: Yes — report workflows use one implementation for criteria, submission and output handling.
 export class BatchReport {
   private readonly form: JdeForm;
   private readonly messages: JdeMessageProcessor;

@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in 08_pick_confirm.step.ts.
+
 import { expect } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
 import { PickConfirmPage } from '../pages/otc/48/08_pick_confirm';

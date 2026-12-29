@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in 15_sales_update.step.ts.
+
 import { expect } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
 import { otc48_state, selected_report_cases } from './02_sales_order_entry.step';

@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 07_trailer_seal.feature.
+
 @trailer_seal
 Feature: 07 - Save trailer and seal information
   Each selected case uses its own current load and matching Excel Others row.

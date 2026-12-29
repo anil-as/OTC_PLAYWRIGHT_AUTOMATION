@@ -1,3 +1,5 @@
+# File role: Defines the OTC48 BDD scenarios and tags in 08_pick_confirm.feature.
+
 @pick_confirm
 Feature: 08 - Confirm pending picks
   Each query filters the current order and configured order type.

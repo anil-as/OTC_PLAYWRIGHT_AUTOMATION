@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in 12_update_preference_on_billable_freight.step.ts.
+
 import { expect } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
 import { otc48_state } from './02_sales_order_entry.step';

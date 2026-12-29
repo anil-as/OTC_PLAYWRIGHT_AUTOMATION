@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in 06_approve_load.step.ts.
+
 import { expect, type Page } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
 import { ApproveLoadPage } from '../pages/otc/48/06_approve_load';

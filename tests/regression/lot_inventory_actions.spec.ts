@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in lot_inventory_actions.spec.ts.
+
 import { test, expect } from '@playwright/test';
 import { InventoryAdjustment } from '../../src/utils/inventory_adjustment';
 import { LotHoldRemoval } from '../../src/utils/lot_hold_removal';

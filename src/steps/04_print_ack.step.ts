@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in 04_print_ack.step.ts.
+
 import { createBdd } from 'playwright-bdd';
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';

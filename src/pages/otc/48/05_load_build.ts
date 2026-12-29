@@ -1,3 +1,5 @@
+// File role: Implements JDE page interactions for the OTC48 process in 05_load_build.ts.
+
 import { expect, type Page } from '@playwright/test';
 import { otc48_config, type LoadBuildInput } from '../../../config/otc/48.config';
 import { JdeForm } from '../../../common/form';

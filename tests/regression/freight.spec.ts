@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in freight.spec.ts.
+
 import { expect, test } from '@playwright/test';
 import { FreightUpdatePage } from '../../src/pages/otc/48/10_freight_update';
 import { AllocateFreightToRevenueBusinessUnitPage } from '../../src/pages/otc/48/11_allocate_freight_to_revenue_business_unit';

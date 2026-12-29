@@ -1,3 +1,5 @@
+// File role: Provides shared Playwright and JDE foundation behavior in grid.ts.
+
 import { expect, type FrameLocator } from '@playwright/test';
 import { JdeForm } from './form';
 import { JdeMessageProcessor } from '../utils/jde_messages';
@@ -16,6 +18,7 @@ export interface JdeGridRecord {
 }
 
 /** Edit virtualized JDE grids by stable column IDs, not the positions of visible cells. */
+// Shared: Yes — use this grid helper from pages that read or edit JDE grids.
 export class JdeGrid {
   constructor(private readonly frame: FrameLocator, private readonly grid_id = '0_1') {
     // IDs are interpolated into attribute selectors; reject unexpected selector syntax.

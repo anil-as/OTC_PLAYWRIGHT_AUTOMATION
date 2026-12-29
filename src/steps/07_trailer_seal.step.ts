@@ -1,3 +1,5 @@
+// File role: Binds OTC48 BDD steps to workflow code in 07_trailer_seal.step.ts.
+
 import { expect } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
 import { TrailerSealPage } from '../pages/otc/48/07_trailer_seal';

@@ -1,3 +1,5 @@
+// File role: Verifies simulated OTC workflow behavior in playwright.config.ts.
+
 import { defineConfig } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 
