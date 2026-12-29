@@ -112,6 +112,6 @@ test('Windows DPAPI encrypts, replaces and clears saved credentials; corruption 
   const replacement = { user_id:'replacement',password:'replacement_password' };
   await vault.save(replacement); assert.deepEqual(await vault.load(),replacement);
   fs.writeFileSync(path.join(directory,'jde_credentials.bin'),Buffer.from('corrupted'));
-  await assert.rejects(() => vault.load(),/unavailable/);
+  await assert.rejects(() => vault.load(),/Saved credentials could not be decrypted for this Windows user/);
   await vault.clear(); assert.equal(await vault.load(),undefined);
 });

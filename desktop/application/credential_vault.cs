@@ -34,7 +34,12 @@ internal static class CredentialVault
                 else File.Move(temporary, file);
             } else if (args[0] == "load") {
                 if (!File.Exists(file)) { Console.Write("null"); return 0; }
-                byte[] clear = ProtectedData.Unprotect(File.ReadAllBytes(file), entropy, DataProtectionScope.CurrentUser);
+                byte[] clear;
+                try { clear = ProtectedData.Unprotect(File.ReadAllBytes(file), entropy, DataProtectionScope.CurrentUser); }
+                catch (CryptographicException) {
+                    Console.Error.Write("Saved credentials could not be decrypted for this Windows user.");
+                    return 3;
+                }
                 try { Console.Write(Encoding.UTF8.GetString(clear)); }
                 finally { Array.Clear(clear, 0, clear.Length); }
             } else if (args[0] == "clear") { if (File.Exists(file)) File.Delete(file); }
