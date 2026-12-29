@@ -11,7 +11,7 @@ import { createInterface } from 'node:readline';
 // Verify before opening a service or accepting credentials. Installed code is immutable.
 let build_identity: { version: string; commit: string; dirty: boolean } | undefined;
 if (process.env.OTC48_DESKTOP_MODE === '1') {
-  const package_root = resolve(__dirname, '../..');
+  const package_root = resolve(__dirname, '../../..');
   const identity = require(join(package_root, 'scripts/build/build_manifest.cjs')).verify_manifest(package_root);
   build_identity = { version: identity.version, commit: identity.commit, dirty: identity.dirty };
   console.info(`Desktop build ${identity.version}; commit ${identity.commit}; local changes ${identity.dirty}.`);
