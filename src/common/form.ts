@@ -418,12 +418,40 @@ export class BatchReport {
     await this.form.act(() => selection.check());
     await expect(selection).toBeChecked();
     const first_row = typeof criteria[0].row === 'number' ? criteria[0].row : criteria[0].row[0];
-    await this.messages.action_and_continue(
-      () => options.submit_selection ? options.submit_selection(this.form) : options.selection_submit === 'button'
-        ? this.form.submit_button('Submit (Ctrl + Shift + U)')
-        : this.form.submit_link('Submit'),
-      () => options.selection_ready ? options.selection_ready(this.form)
-        : this.form.frame.locator(`#RightOperand${first_row}`).isVisible(), `open ${config.program} data selection`);
+    // The Version Prompting Submit control can advance client-side; observe JDE
+    // traffic for failure diagnostics without requiring a POST to exist.
+    let selection_requests = 0;
+    let selection_responses = 0;
+    let selection_failure = '';
+    const matches_selection = (request: Request) => request.method() === 'POST' && request.url().includes('/jde/E1VirtualClient.mafService');
+    const on_selection_request = (request: Request) => { if (matches_selection(request)) selection_requests++; };
+    const on_selection_response = (response: import('@playwright/test').Response) => {
+      if (matches_selection(response.request())) {
+        selection_responses++;
+        if (!response.ok()) selection_failure = `HTTP ${response.status()}`;
+      }
+    };
+    const on_selection_failure = (request: Request) => {
+      if (matches_selection(request)) selection_failure = request.failure()?.errorText || 'request failed';
+    };
+    this.page.on('request', on_selection_request);
+    this.page.on('response', on_selection_response);
+    this.page.on('requestfailed', on_selection_failure);
+    try {
+      await this.messages.action_and_continue(
+        () => options.submit_selection ? options.submit_selection(this.form) : options.selection_submit === 'button'
+          ? this.form.click_button('Submit (Ctrl + Shift + U)')
+          : this.form.act(() => this.form.frame.locator('a').filter({ hasText: /^Submit$/ }).click()),
+        () => options.selection_ready ? options.selection_ready(this.form)
+          : this.form.frame.locator(`#RightOperand${first_row}`).isVisible(), `open ${config.program} data selection`);
+    } catch (error) {
+      console.error(`[Batch Report] ${config.program} data selection did not open: ${selection_requests} matching POST request(s), ${selection_responses} response(s)${selection_failure ? `; ${selection_failure}` : ''}. No Submit action was replayed.`);
+      throw error;
+    } finally {
+      this.page.off('request', on_selection_request);
+      this.page.off('response', on_selection_response);
+      this.page.off('requestfailed', on_selection_failure);
+    }
     await options.prepare_selection?.(this.form, this.messages);
     const resolved = await this.resolve_criteria(criteria);
     for (const criterion of resolved) await this.set_criterion(criterion);
