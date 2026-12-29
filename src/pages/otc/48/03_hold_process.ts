@@ -134,11 +134,24 @@ export class HoldReleasePage {
       .and(this.form.frame.locator(hold_release_locators.order_number_filter));
   }
 
+  private async acknowledged_held_order_loaded(order_number: string) {
+    const messages = await this.messages.read();
+    const issue = messages.text.split('Issues (click each label for more information):')[1]
+      ?.split('Please look for the highlighted fields')[0].replace(/\s+/g, ' ').trim();
+    const title = await this.form.read_form_title();
+    const expected_warning = messages.errors === 0 && messages.warnings === 1 && issue === 'Record Reserved'
+      && /^Work With Held Orders$/i.test(title);
+    if (messages.errors > 0 || (messages.warnings > 0 && !expected_warning)) return false;
+    return await this.form.rows_matching_cells([order_number]).count() > 0;
+  }
+
   private async find_order(order_number: string) {
     const filter = this.order_filter();
     await new LoadingPage(this.page).wait_for_ready(filter, 'Wait for the held-order inquiry filter', this.form.frame);
     await this.form.act(() => filter.fill(order_number));
-    await this.messages.check_action(() => this.form.submit_action(() => filter.press('Enter')), 'find held order');
+    await this.messages.check_action(() => this.form.submit_action(() => filter.press('Enter')), 'find held order',
+      () => this.acknowledged_held_order_loaded(order_number),
+      () => this.form.submit_button('OK (Ctrl+Alt+O)'));
     await new JdeGrid(this.form.frame, hold_release_locators.grid_id)
       .scroll_to_column(hold_release_locators.hold_code_column);
   }

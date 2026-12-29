@@ -2,6 +2,7 @@
 
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { deflateRawSync } from 'node:zlib';
 import type { JobRecord } from './store';
 
 type ZipEntry = { name: string; data: Buffer };
@@ -23,18 +24,22 @@ function zip(entries: ZipEntry[]) {
   for (const entry of entries) {
     const name = Buffer.from(entry.name, 'utf8');
     const checksum = crc32(entry.data);
+    const compressed = deflateRawSync(entry.data, { level: 6 });
+    const use_compressed = compressed.length < entry.data.length;
+    const payload = use_compressed ? compressed : entry.data;
+    const method = use_compressed ? 8 : 0;
     const header = Buffer.alloc(30);
     header.writeUInt32LE(0x04034b50, 0); header.writeUInt16LE(20, 4); header.writeUInt16LE(0x0800, 6);
-    header.writeUInt16LE(0, 8); header.writeUInt32LE(checksum, 14); header.writeUInt32LE(entry.data.length, 18);
+    header.writeUInt16LE(method, 8); header.writeUInt32LE(checksum, 14); header.writeUInt32LE(payload.length, 18);
     header.writeUInt32LE(entry.data.length, 22); header.writeUInt16LE(name.length, 26);
-    local.push(header, name, entry.data);
+    local.push(header, name, payload);
     const directory = Buffer.alloc(46);
     directory.writeUInt32LE(0x02014b50, 0); directory.writeUInt16LE(20, 4); directory.writeUInt16LE(20, 6);
-    directory.writeUInt16LE(0x0800, 8); directory.writeUInt16LE(0, 10); directory.writeUInt32LE(checksum, 16);
-    directory.writeUInt32LE(entry.data.length, 20); directory.writeUInt32LE(entry.data.length, 24);
+    directory.writeUInt16LE(0x0800, 8); directory.writeUInt16LE(method, 10); directory.writeUInt32LE(checksum, 16);
+    directory.writeUInt32LE(payload.length, 20); directory.writeUInt32LE(entry.data.length, 24);
     directory.writeUInt16LE(name.length, 28); directory.writeUInt32LE(offset, 42);
     central.push(directory, name);
-    offset += header.length + name.length + entry.data.length;
+    offset += header.length + name.length + payload.length;
   }
   const central_data = Buffer.concat(central);
   const end = Buffer.alloc(22);

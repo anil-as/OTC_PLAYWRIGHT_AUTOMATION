@@ -124,15 +124,17 @@ export class JdeMessageProcessor {
   }
 
   /** Inquiry actions may finish on the same form; warnings still require confirmation. */
-  async check_action(action: () => Promise<unknown>, context: string) {
+  async check_action(action: () => Promise<unknown>, context: string, acknowledged_result?: () => Promise<boolean>,
+    confirm_warning?: () => Promise<unknown>) {
     await this.action_and_continue(action, async () => {
       const messages = await this.read();
       return messages.warnings === 0 && messages.errors === 0;
-    }, context);
+    }, context, acknowledged_result, confirm_warning);
   }
 
   /** The caller supplies the appropriate button, link, Enter key or client-side dialog action. */
-  async action_and_continue(action: () => Promise<unknown>, completed: () => Promise<boolean>, context: string) {
+  async action_and_continue(action: () => Promise<unknown>, completed: () => Promise<boolean>, context: string,
+    acknowledged_result?: () => Promise<boolean>, confirm_warning?: () => Promise<unknown>) {
     await this.submit_and_wait(action, completed, context);
     let allowed_confirmations: number | undefined;
     let confirmations = 0;
@@ -157,7 +159,7 @@ export class JdeMessageProcessor {
         // JDE can retain the acknowledged warning while replacing the form. The
         // POST response and hidden spinner do not prove that rendering finished.
         // Wait for the destination without issuing another business submission.
-        if (requires_confirmation && await this.wait_for_acknowledged_result(completed, context)) return;
+        if (requires_confirmation && await this.wait_for_acknowledged_result(acknowledged_result ?? completed, context)) return;
         const detail = `[JDE] ${context}: ${allowed_error ? 'allowed error remains' : 'warnings remain'} after ${confirmations} confirmation(s); aborting.\n${messages.text}`;
         console.error(detail);
         throw new Error(detail);
@@ -167,7 +169,7 @@ export class JdeMessageProcessor {
       console.warn(`[JDE] ${context}: ${issue}; confirming ${confirmations}/${allowed_confirmations}.\n${messages.text}`);
       // Recheck after each response and loading cycle. A new error always wins
       // over warnings, and an unchanged warning cannot cause an endless loop.
-      await this.submit_and_wait(action, completed, context);
+      await this.submit_and_wait(confirm_warning ?? action, completed, context);
     }
   }
 
