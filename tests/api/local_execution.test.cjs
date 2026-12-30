@@ -140,9 +140,8 @@ test('saved credentials are opt-in, never returned and replaced only after succe
   const status = (await request('/local/saved_credentials')).body;
   assert.equal(status.available, true); assert.equal(status.user_id, credentials.user_id);
   assert.equal(JSON.stringify(status).includes(credentials.password), false);
-  await request('/local/logout', {});
-  assert.equal((await request('/local/session')).body.authenticated, false);
   assert.equal((await request('/local/login', { user_id: 'replacement', password: 'wrong', remember: true })).status, 422);
+  assert.equal((await request('/local/session')).body.authenticated, false);
   assert.equal(saved.user_id, credentials.user_id); assert.equal(saves, 1);
   await request('/local/login_saved', {});
   assert.equal((await request('/local/session')).body.authenticated, true);

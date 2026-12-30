@@ -645,7 +645,11 @@ export class BatchReport {
     await this.messages.action_and_continue(() => this.form.click_button('OK (Ctrl+Alt+O)'),
       () => operand.isVisible(), `unlock ${program} criterion ${criterion.row}`);
     await expect(operand).toBeVisible();
-    if (await selected.isChecked()) await this.form.act(() => selected.uncheck());
+    // JDE can replace the selected row checkbox while rebuilding the unlocked
+    // criterion. Read the current DOM snapshot without waiting for a stale row.
+    const selected_after_unlock = await selected.evaluateAll(elements =>
+      elements.some(element => element instanceof HTMLInputElement && element.checked));
+    if (selected_after_unlock) await this.form.act(() => selected.uncheck());
     console.info(`[Live Healer] ${program}: criterion ${criterion.row} unlocked after field verification; operand editor is visible.`);
   }
 

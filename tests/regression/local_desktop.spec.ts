@@ -50,8 +50,8 @@ test('requires sign-in, previews Excel, guards stale selection and shows acknowl
   await page.goto(local_service.url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('#sign_in')).toBeVisible();
-  await page.locator('#nav_excel').click();
-  await expect(page.locator('#sign_in')).toBeVisible();
+  await expect(page.locator('.sidebar')).toBeHidden();
+  await expect(page.locator('header')).toBeHidden();
   await expect(page.locator('#workbook_setup')).toBeHidden();
   await page.locator('#jde_user').fill('fixture_user');
   await page.locator('#jde_password').fill('wrong_password');
@@ -274,7 +274,7 @@ test('returns to the originating workspace when an active URL fails sign-in veri
 test('configures and switches persisted JDE environments with matching accent colors', async ({ page, local_service }) => {
   await page.goto(local_service.url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-  await expect(page.getByRole('combobox', { name: 'Active JDE environment' })).toHaveValue('DV');
+  await expect(page.locator('#jde_environment')).toHaveValue('DV');
   await expect(page.locator('#jde_environment option[value="PY"]')).toBeDisabled();
   await expect(page.locator('body')).toHaveAttribute('data-environment', 'DV');
   await page.locator('#jde_user').fill('fixture_user');
@@ -825,6 +825,10 @@ test('startup checks updates and sidebar release requires confirmation', async (
   });
   await page.goto(local_service.url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await page.locator('#jde_user').fill('fixture_user');
+  await page.locator('#jde_password').fill('fixture_password');
+  await page.locator('#sign_in_button').click();
+  await expect(page.locator('#excel_setup')).toBeVisible();
   await expect(page.locator('#nav_credentials')).toHaveCount(0);
   await expect(page.locator('footer')).toHaveCount(0);
   await expect(page.locator('header #check_update')).toHaveCount(0);
@@ -832,12 +836,13 @@ test('startup checks updates and sidebar release requires confirmation', async (
   await expect(page.locator('.sidebar_bottom #check_update')).toBeVisible();
   await expect(page.locator('#build_identity')).toHaveText('v1.0');
   expect(await page.evaluate(() => (window as any).native_calls)).toEqual(['check_update']);
-  await page.locator('#check_update').click();
-  await expect(page.locator('#update_dialog')).toBeVisible();
-  await expect(page.locator('#update_release')).toContainText('9.0');
-  await page.locator('#cancel_update').click();
+  await expect(page.locator('.app_notification[data-type="info"]')).toContainText('9.0');
+  await page.getByRole('button', { name: 'Update now' }).click();
+  await expect(page.locator('.app_notification[data-type="confirmation"]')).toContainText('Install version 9.0');
+  await page.getByRole('button', { name: 'Cancel' }).click();
   expect(await page.evaluate(() => (window as any).native_calls)).toEqual(['check_update']);
   await page.locator('#check_update').click();
-  await page.locator('#confirm_update').click();
+  await expect(page.locator('.app_notification[data-type="confirmation"]')).toContainText('Install version 9.0');
+  await page.getByRole('button', { name: 'Install update' }).click();
   expect(await page.evaluate(() => (window as any).native_calls)).toEqual(['check_update','install_update']);
 });
