@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { ApiStore } from './store';
 import { SimulatedJobs } from './jobs';
 import type { CredentialVault } from './credential_vault';
-import { LocalExecution, type LocalRunner } from './local_execution';
+import { LocalExecution, type LocalConnectionProbe, type LocalRunner } from './local_execution';
 import { ApiError, Workbooks, job_input, sample_workbook } from './workbooks';
 import { workbook_html, workbook_css, workbook_js, workbook_favicon } from './workbook_screen';
 import { create_diagnostics_zip } from './diagnostics';
@@ -18,6 +18,7 @@ export interface ApiOptions {
   token: string;
   step_delay_ms?: number;
   local_runner?: LocalRunner;
+  connection_probe?: LocalConnectionProbe;
   credential_vault?: CredentialVault;
 }
 
@@ -94,7 +95,7 @@ export function create_api(options: ApiOptions) {
     catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error; }
   };
   const jobs = new SimulatedJobs(store, options.step_delay_ms);
-  const local = options.local_runner ? new LocalExecution(store, workbooks, directory, options.local_runner, options.credential_vault) : undefined;
+  const local = options.local_runner ? new LocalExecution(store, workbooks, directory, options.local_runner, options.credential_vault, Date.now, options.connection_probe) : undefined;
   let closing = false;
   const expected_token = Buffer.from(`Bearer ${options.token}`);
   const ui_session = randomBytes(32).toString('hex');
@@ -228,6 +229,7 @@ export function create_api(options: ApiOptions) {
         return response.end(archive);
       }
       if (method === 'POST' && url.pathname === '/local/verification') return send_json(response, 202, local.start_verification());
+      if (method === 'POST' && url.pathname === '/local/vpn_check') return send_json(response, 200, await local.check_vpn_connection());
       if (method === 'GET' && url.pathname === '/local/saved_credentials') return send_json(response, 200, await local.saved_status());
       if (method === 'POST' && url.pathname === '/local/login_saved') return send_json(response, 200, await local.login_saved());
       if (method === 'POST' && url.pathname === '/local/login') return send_json(response, 200, await local.login(await read_json(request)));

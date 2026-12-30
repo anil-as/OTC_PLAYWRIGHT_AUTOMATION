@@ -28,6 +28,7 @@ export interface LocalRunRequest {
   on_child?: (child: ChildProcess) => void;
   jde_url?: string;
 }
+export type LocalConnectionProbe = (target_url: string, on_verification?: (message: string) => void) => Promise<void>;
 export interface LocalOutcome { summary: { test_no: string; order_number: string; load_number: string }[] }
 export type LocalRunner = (request: LocalRunRequest) => Promise<LocalOutcome | void>;
 class LocalRunError extends Error {
@@ -36,6 +37,22 @@ class LocalRunError extends Error {
 
 /** Launch only root-config login/workflow tags. Secrets go through the child's environment, never argv or files. */
 export const run_local_playwright = create_playwright_runner();
+
+/** Check reachability of the active JDE endpoint without requiring credentials or opening the workflow runner. */
+export const probe_jde_connection: LocalConnectionProbe = async (target_url, on_verification) => {
+  for (let attempt = 0; attempt <= 3; attempt++) {
+    on_verification?.(attempt ? `Checking VPN connection — retry ${attempt} of 3…` : 'Checking VPN connection…');
+    try {
+      const response = await fetch(target_url, { signal: AbortSignal.timeout(10000) });
+      await response.body?.cancel();
+      if (!response.ok) throw new Error('JDE endpoint unavailable');
+      return;
+    } catch {
+      if (attempt === 3) throw new ApiError(503, 'vpn_unavailable', 'Unable to reach JDE after three connection retries. Connect your VPN, then try again.');
+      await delay(1000);
+    }
+  }
+};
 
 function find_runner_root() {
   let directory = resolve(__dirname);
@@ -54,18 +71,7 @@ export function create_playwright_runner(login_url?: string): LocalRunner {
   const target_url = login_url || request.jde_url || jde_login_url;
   if (request.action === 'login') {
     // Only this read-only connection probe is retried; authentication is attempted once.
-    for (let attempt = 0; attempt <= 3; attempt++) {
-      request.on_verification?.(attempt ? `Checking VPN connection — retry ${attempt} of 3…` : 'Checking VPN connection…');
-      try {
-        const response = await fetch(target_url, { signal: AbortSignal.timeout(10000) });
-        await response.body?.cancel();
-        if (!response.ok) throw new Error('JDE endpoint unavailable');
-        break;
-      } catch {
-        if (attempt === 3) throw new ApiError(503, 'vpn_unavailable', 'Unable to reach JDE after three connection retries. Connect your VPN, then try again. Startup verification was stopped.');
-        await delay(1000);
-      }
-    }
+    await probe_jde_connection(target_url, request.on_verification);
     request.on_verification?.('Verifying your JDE credentials securely…');
   }
   const root = find_runner_root();
@@ -145,7 +151,7 @@ export class LocalExecution {
 
   constructor(private readonly store: ApiStore, private readonly workbooks: Workbooks,
     private readonly directory: string, private readonly runner: LocalRunner, private readonly vault?: CredentialVault,
-    private readonly now: () => number = Date.now) {
+    private readonly now: () => number = Date.now, private readonly connection_probe: LocalConnectionProbe = probe_jde_connection) {
     this.jde_settings_path = join(directory, 'jde_environments.json');
     this.load_jde_environments();
     for (const job of store.pending_jobs().filter(entry => entry.mode === 'live')) {
@@ -188,6 +194,28 @@ export class LocalExecution {
   start_verification() {
     if (!this.closing) { this.automatic_verification = true; void this.verify_if_due(); }
     return this.status();
+  }
+
+  /** Probe the selected JDE endpoint before showing the desktop sign-in page; this never authenticates or changes saved credentials. */
+  async check_vpn_connection() {
+    if (this.task || this.closing) throw new ApiError(409, 'busy', 'Wait for the current operation to finish.');
+    this.verification_checking = true;
+    this.verification_message = 'Checking VPN connection…';
+    this.verification_error = '';
+    this.verification_error_code = '';
+    this.task = Promise.resolve().then(() => this.connection_probe(this.jde_urls[this.jde_environment], message => { this.verification_message = message; }));
+    try {
+      await this.task;
+      this.verification_message = 'VPN connection verified.';
+      return { connected: true };
+    } catch (error) {
+      this.verification_error = error instanceof Error ? error.message : 'Unable to reach JDE. Connect your VPN, then try again.';
+      this.verification_error_code = error instanceof ApiError ? error.code : 'vpn_unavailable';
+      throw error instanceof ApiError ? error : new ApiError(503, 'vpn_unavailable', this.verification_error);
+    } finally {
+      this.task = undefined;
+      this.verification_checking = false;
+    }
   }
 
   /** Save the three locally selected JDE URLs without changing the active environment. */

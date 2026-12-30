@@ -30,7 +30,7 @@ const test = base.extend<{ local_service: { url: string; calls: string[]; target
       }
       if (request.action === 'login' && request.credentials.password !== 'fixture_password') throw new Error('Rejected fixture login');
       if (request.action === 'workflow') { request.on_summary?.({test_no:'1',order_number:'12345',load_number:''}); request.on_activity?.('[Sales] Starting fixture order'); request.on_activity?.('fixture_password'); await finished; if(request.credentials.user_id === 'failing_user') throw new Error('Fixture workflow stopped'); return { summary: [{ test_no: '1', order_number: '12345', load_number: '9876' }] }; }
-    } });
+    }, connection_probe: async () => { if(reject_vpn) throw new ApiError(503, 'vpn_unavailable', 'Unable to reach JDE after three connection retries.'); } });
     api.server.listen(0, '127.0.0.1'); await once(api.server, 'listening');
     const address = api.server.address();
     if (!address || typeof address === 'string') throw new Error('No local fixture address');
@@ -662,23 +662,28 @@ test('startup VPN exhaustion shows a retry and close screen without app navigati
       },
     } };
   });
+  local_service.reject_vpn_checks();
   await page.goto(local_service.url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-  expect((await page.request.post(local_service.url+'/local/login', { data: { user_id:'fixture_user', password:'fixture_password', remember:true } })).ok()).toBe(true);
-  local_service.reject_vpn_checks();
-  expect((await page.request.post(local_service.url+'/local/login_saved', { data: {} })).ok()).toBe(false);
-  await page.reload();
   await expect(page.locator('#verification_overlay')).toBeVisible();
   await expect(page.locator('#loading_heading')).toHaveText('VPN connection required');
+  await expect(page.locator('#vpn_disconnected_icon')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
   await expect(page.locator('.sidebar')).toBeHidden();
   await expect(page.locator('header')).toBeHidden();
+  await expect(page.locator('main')).toHaveJSProperty('inert', true);
   expect(await page.evaluate(() => (window as any).native_calls)).not.toContain('close_application');
+  await page.getByRole('button', { name: 'Close' }).click();
+  expect(await page.evaluate(() => (window as any).native_calls)).toContain('close_application');
+  await page.reload();
+  await expect(page.locator('#loading_heading')).toHaveText('VPN connection required');
   local_service.restore_checks();
   await page.getByRole('button', { name: 'Reload' }).click();
-  await expect(page.locator('#excel_setup')).toBeVisible();
-  await expect(page.locator('#session_readiness')).toHaveText('Sign-in verified');
+  await expect(page.locator('#verification_overlay')).toBeHidden();
+  await expect(page.locator('#sign_in')).toBeVisible();
+  await expect(page.locator('#excel_setup')).toBeHidden();
+  await expect(page.locator('#session_readiness')).toHaveText('Verification required');
   expect(await page.evaluate(() => (window as any).native_calls)).not.toContain('close_application');
 });
 

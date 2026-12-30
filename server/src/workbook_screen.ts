@@ -164,6 +164,7 @@ let session_watch_timer = null;
 let verification_error = "";
 let checks_started = false;
 let startup_verification_pending = false;
+let startup_blocked = false;
 let running = false;
 let preview_valid = false;
 let preview_count = 0;
@@ -897,7 +898,7 @@ async function request(url, options = {}) {
   if (!response.ok) {
     const body = await response.json();
     const error = new Error(body.error?.message || 'The request could not be completed.');
-    error.status = response.status; throw error;
+    error.status = response.status; error.code = body.error?.code || ''; throw error;
   }
   return response;
 }
@@ -1399,20 +1400,18 @@ function apply_session(session) {
 }
 by_id('retry_vpn').addEventListener('click', async () => {
   const button = by_id('retry_vpn');
-  vpn_gate = false;
   button.disabled = true;
   show_loading(true, 'Checking VPN connection...');
   try {
-    const session = await (await request('/local/session')).json();
-    if(session.authenticated) { apply_session(session); screen(configured ? 'run' : 'excel'); }
-    else {
-      const verification = await (await request('/local/verification', {method:'POST'})).json();
-      apply_session(verification);
-      if(verification.verification?.error_code === 'vpn_unavailable') show_loading(true, 'Connect your VPN, then select Reload to check again.', 'vpn');
-      else if(verification.authenticated) screen(configured ? 'run' : 'excel');
-      else { show_loading(false, ''); screen('profile'); }
-    }
-  } catch(error) { show_loading(true, error.message + ' Select Reload to check again.', 'vpn'); }
+    await request('/local/vpn_check', {method:'POST'});
+  } catch(error) {
+    vpn_gate = true;
+    show_loading(true, error.message + ' Select Reload to check again.', 'vpn');
+    button.disabled = false;
+    return;
+  }
+  vpn_gate = false;
+  try { await initialize_local(true); }
   finally { button.disabled = false; }
 });
 by_id('close_vpn').addEventListener('click', async () => { by_id('close_vpn').disabled = true; try { await native_request('close_application'); } catch(error) { by_id('loading_message').textContent = error.message; by_id('close_vpn').disabled = false; } });
@@ -1427,7 +1426,8 @@ async function watch_session() {
   }
   schedule_session_watch(background_checking ? 1000 : 15000);
 }
-async function initialize_local() {
+async function initialize_local(skip_vpn_check = false) {
+  startup_blocked = false;
   show_loading(true, 'Starting your workspace...');
   let startup_phase = 'checking the local service';
   try {
@@ -1441,6 +1441,17 @@ async function initialize_local() {
     }
     if (!local_mode) return;
     document.title = 'OTC Automation';
+    if(window.otc_desktop && !skip_vpn_check) {
+      screen('profile');
+      startup_phase = 'checking the VPN connection';
+      try { await request('/local/vpn_check', {method:'POST'}); }
+      catch(error) {
+        if(error.code !== 'vpn_unavailable') throw error;
+        startup_blocked = true; vpn_gate = true;
+        show_loading(true, 'Connect your VPN, then select Reload to check again.', 'vpn');
+        return;
+      }
+    }
     const session = await (await request('/local/session')).json();
     signed_in = session.authenticated;
     update_environment_ui(session);
@@ -1501,7 +1512,7 @@ async function initialize_local() {
     const detail = error instanceof Error ? error.message : 'Unknown error';
     show_error('Local startup failed while ' + startup_phase + ': ' + detail + '. Close and reopen the application; if it repeats, share this message.');
   }
-  finally { if(!background_checking) show_loading(false, ''); }
+  finally { if(!background_checking && !startup_blocked) show_loading(false, ''); }
 }
 initialize_local().finally(() => { document.body.dataset.ready = 'true'; });
 `;
