@@ -232,7 +232,7 @@ export function create_api(options: ApiOptions) {
       if (method === 'POST' && url.pathname === '/local/login_saved') return send_json(response, 200, await local.login_saved());
       if (method === 'POST' && url.pathname === '/local/login') return send_json(response, 200, await local.login(await read_json(request)));
       if (method === 'POST' && url.pathname === '/local/logout') {
-        const result = local.logout();
+        const result = await local.logout();
         return send_json(response, 200, result);
       }
       const request_route = /^\/local\/requests\/([a-zA-Z0-9_-]{8,128})$/.exec(url.pathname);

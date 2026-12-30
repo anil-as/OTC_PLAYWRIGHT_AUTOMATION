@@ -443,7 +443,9 @@ export class BatchReport {
           ? this.form.click_button('Submit (Ctrl + Shift + U)')
           : this.form.act(() => this.form.frame.locator('a').filter({ hasText: /^Submit$/ }).click()),
         () => options.selection_ready ? options.selection_ready(this.form)
-          : this.form.frame.locator(`#RightOperand${first_row}`).isVisible(), `open ${config.program} data selection`);
+          : this.form.frame.locator(`#RightOperand${first_row}`).isVisible()
+            .then(async visible => visible || await this.form.frame.locator(`#Select${first_row}`).isVisible()),
+        `open ${config.program} data selection`);
     } catch (error) {
       console.error(`[Batch Report] ${config.program} data selection did not open: ${selection_requests} matching POST request(s), ${selection_responses} response(s)${selection_failure ? `; ${selection_failure}` : ''}. No Submit action was replayed.`);
       throw error;
@@ -453,8 +455,7 @@ export class BatchReport {
       this.page.off('requestfailed', on_selection_failure);
     }
     await options.prepare_selection?.(this.form, this.messages);
-    const resolved = await this.resolve_criteria(criteria);
-    for (const criterion of resolved) await this.set_criterion(criterion);
+    await this.heal_report_criteria(config.program, config.version, criteria);
     if (options.max_output_forms !== undefined) {
       await options.before_submit?.();
       await this.submit_output_forms(program_field, config.program, options.max_output_forms);
@@ -554,21 +555,98 @@ export class BatchReport {
   /** Resolve every field binding before editing literals, rejecting missing or ambiguous operands. */
   private async resolve_criteria(criteria: BatchCriterion[]) {
     const labels = criteria.some(c => typeof c.row !== 'number')
-      ? await this.form.frame.locator('select[id^="LeftOperand"]').evaluateAll(selects => selects.map(element => {
-        const select = element as HTMLSelectElement;
-        return { row: Number(select.id.replace('LeftOperand', '')), field: (select.selectedOptions[0]?.textContent || '').replace(/\s+/g, ' ').trim() };
-      })) : [];
+      ? await this.form.frame.locator('body').evaluate(() => {
+        const fields = new Map<number, string[]>();
+        for (const element of document.querySelectorAll<HTMLSelectElement>('select[id^="LeftOperand"]')) {
+          fields.set(Number(element.id.replace('LeftOperand', '')), [element.selectedOptions[0]?.textContent || '']);
+        }
+        // Locked clauses have no LeftOperand editor; read their visible row text.
+        for (const element of document.querySelectorAll<HTMLInputElement>('input[type="checkbox"][id^="Select"]')) {
+          const row = Number(element.id.replace('Select', ''));
+          if (!fields.has(row)) fields.set(row, [...(element.closest('tr')?.cells || [])].map(cell => cell.textContent || ''));
+        }
+        return [...fields].map(([row, values]) => ({ row, fields: values.map(field => field.replace(/\s+/g, ' ').trim()) }));
+      }) : [];
     const resolved = criteria.map(criterion => {
       if (typeof criterion.row === 'number') return { ...criterion, row: criterion.row };
       if (criterion.select_field) throw new Error('Choose field headings before binding report criteria by label.');
       const candidates = labels.filter(label => (criterion.row as readonly number[]).includes(label.row));
-      const matches = candidates.filter(label => typeof criterion.field === 'string'
-        ? label.field === criterion.field : criterion.field.test(label.field));
+      const matches = candidates.filter(label => label.fields.some(field => typeof criterion.field === 'string'
+        ? field === criterion.field : criterion.field.test(field)));
       if (matches.length !== 1) throw new Error(`Cannot bind report field ${criterion.field} to exactly one criterion. Selected fields: ${JSON.stringify(candidates)}.`);
       return { ...criterion, row: matches[0].row };
     });
     if (new Set(resolved.map(c => c.row)).size !== resolved.length) throw new Error('Multiple report values resolve to the same data-selection criterion.');
     return resolved.sort((a, b) => a.row - b.row);
+  }
+
+  /** Apply approved live Data Selection recovery; never retry a report submission. */
+  // Shared: Yes — every BatchReport run applies this policy to its intended criteria.
+  private async heal_report_criteria(program: string, version: string, criteria: BatchCriterion[]) {
+    console.info(`[Live Healer] ${program} / ${version}: inspecting Data Selection before editing ${criteria.length} intended criterion/criteria.`);
+    try {
+      await this.form.wait_for_idle();
+      await this.messages.abort_on_errors(`inspect ${program} data selection`);
+      await this.log_selection_layout(program);
+      const resolved = await this.resolve_criteria(criteria);
+      console.info(`[Live Healer] ${program}: intended rows ${resolved.map(criterion => criterion.row).join(', ')}; other defaults remain unchanged.`);
+      for (const criterion of resolved) {
+        await this.unlock_criterion_if_needed(program, criterion);
+        await this.set_criterion(criterion);
+        console.info(`[Live Healer] ${program}: criterion ${criterion.row} input verified.`);
+      }
+      console.info(`[Live Healer] ${program}: criteria prepared; normal report submission may continue.`);
+    } catch (error) {
+      console.error(`[Live Healer] ${program}: stopped during Data Selection; no report submission was started by this healer. ${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
+  }
+
+  /** Inspect every visible criterion without modifying version defaults or submitting the report. */
+  // Shared: Yes — all batch reports use this selection snapshot for live layout evidence.
+  private async log_selection_layout(program: string) {
+    const rows = await this.form.frame.locator('input[type="checkbox"][id^="Select"]').evaluateAll(selectors =>
+      selectors.map(selector => {
+        const row = selector.closest('tr');
+        const number = Number(selector.id.replace('Select', ''));
+        const field = row?.querySelector<HTMLSelectElement>(`#LeftOperand${number}`)?.selectedOptions[0]?.textContent;
+        return { row: number, field: field?.replace(/\s+/g, ' ').trim() || '[locked text]',
+          locked: !row?.querySelector(`#RightOperand${number}`) };
+      }));
+    console.info(`[Live Healer] ${program}: visible criteria ${JSON.stringify(rows)}.`);
+  }
+
+  /** Unlock an intended input row only after its live label and locked state are verified. */
+  // Shared: Yes — report pages retain ownership of which criteria are intended inputs.
+  private async unlock_criterion_if_needed(program: string, criterion: Omit<BatchCriterion, 'row'> & { row: number }) {
+    const operand = this.form.frame.locator(`#RightOperand${criterion.row}`);
+    if (await operand.isVisible()) {
+      console.info(`[Live Healer] ${program}: criterion ${criterion.row} is editable; no recovery action needed.`);
+      return;
+    }
+    console.info(`[Live Healer] ${program}: criterion ${criterion.row} has no operand editor; inspecting its locked row.`);
+    const selected = this.form.frame.locator(`#Select${criterion.row}`);
+    if (!await selected.isVisible()) throw new Error(`${program} criterion ${criterion.row} has no editor or row selector.`);
+    const row = selected.locator('xpath=ancestor::tr[1]');
+    const fields = (await row.locator('td').allTextContents()).map(value => value.replace(/\s+/g, ' ').trim());
+    const matches = fields.some(field => typeof criterion.field === 'string'
+      ? field === criterion.field : criterion.field.test(field));
+    if (!matches) throw new Error(`${program} criterion ${criterion.row} is locked but its field does not match ${criterion.field}.`);
+    const checked = this.form.frame.locator('input[type="checkbox"][id^="Select"]:checked');
+    if (await checked.count()) throw new Error(`${program} has preselected criteria; stopped before unlocking row ${criterion.row}.`);
+    await this.form.act(() => selected.check());
+    await expect(checked, `Unlock only ${program} criterion ${criterion.row}`).toHaveCount(1);
+    const locked = this.form.frame.getByRole('checkbox', { name: 'Locked', exact: true });
+    await this.messages.action_and_continue(() => this.form.click_button('Advanced'),
+      () => locked.isVisible(), `inspect ${program} criterion ${criterion.row} properties`);
+    await expect(locked, `${program} criterion ${criterion.row} must be locked`).toBeChecked();
+    await this.form.act(() => locked.uncheck());
+    await expect(locked).not.toBeChecked();
+    await this.messages.action_and_continue(() => this.form.click_button('OK (Ctrl+Alt+O)'),
+      () => operand.isVisible(), `unlock ${program} criterion ${criterion.row}`);
+    await expect(operand).toBeVisible();
+    if (await selected.isChecked()) await this.form.act(() => selected.uncheck());
+    console.info(`[Live Healer] ${program}: criterion ${criterion.row} unlocked after field verification; operand editor is visible.`);
   }
 
   /** Set a verified criterion literal or value list without changing unrelated defaults. */

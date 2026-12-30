@@ -20,7 +20,7 @@ if (!(Test-Path -LiteralPath $license_path)) {
 & npm.cmd run api_build
 if ($LASTEXITCODE -ne 0) { throw 'API build failed.' }
 # Build from an allowlist; source credentials, real workbooks and runtime data never enter the package.
-$files = @('dist/server/src/app.js','dist/server/src/server.js','dist/server/src/store.js','dist/server/src/jobs.js','dist/server/src/local_execution.js','dist/server/src/credential_vault.js','dist/server/src/workbooks.js','dist/server/src/workbook_screen.js','dist/server/src/diagnostics.js','dist/src/utils/excel_reader.js','dist/src/config/otc/48.config.js','dist/src/workflows/otc/48/simulated_job.js','dist/src/workflows/otc/48/run_selection.js')
+$files = @('dist/server/src/app.js','dist/server/src/server.js','dist/server/src/store.js','dist/server/src/jobs.js','dist/server/src/local_execution.js','dist/server/src/credential_vault.js','dist/server/src/workbooks.js','dist/server/src/workbook_screen.js','dist/server/src/notifications.js','dist/server/src/diagnostics.js','dist/src/utils/excel_reader.js','dist/src/config/otc/48.config.js','dist/src/workflows/otc/48/simulated_job.js','dist/src/workflows/otc/48/run_selection.js')
 foreach ($file in $files) {
     $target_path = Join-Path $output_directory $file
     New-Item -ItemType Directory -Force (Split-Path $target_path -Parent) | Out-Null

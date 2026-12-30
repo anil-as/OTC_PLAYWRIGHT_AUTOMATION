@@ -8,15 +8,13 @@ the tags on TypeScript tests. No feature inherits runtime state from another fil
 `00_otc48_workflow.feature` describes orchestration contracts, including selection,
 multiple cases, dependencies and failure handling. Its scenarios map to the
 TypeScript workflows and regression/API coverage below; they are not new BDD
-entry points. Numbered process files describe individual capabilities. Existing
-process adapters in `src/steps` are optional, and their prerequisites must be
-provided explicitly before they can run. This cleanup does not enable a second
-execution engine or change the live workflow.
+entry points. Numbered process files describe individual capabilities. These
+files are business-readable specifications; the runtime stays in TypeScript
+Playwright workflows and tests.
 
-Run `npm run feature_check` to validate Gherkin syntax, snake_case tags, process
-numbering and exact optional process-step bindings. CI runs this check without
-importing the adapters or connecting to JDE. The orchestration specification is
-explicitly checked as documentation, with execution coverage mapped below.
+Run `npm run feature_check` to validate Gherkin syntax, scenario structure,
+snake_case tags and process numbering. CI runs this check without connecting to
+JDE. It validates specifications only and does not generate or execute tests.
 
 ## Execution and traceability
 
@@ -29,10 +27,10 @@ explicitly checked as documentation, with execution coverage mapped below.
 | Grouped order/load report criteria | Numbered report pages and `freight_reports.ts` | `report_lists.spec.ts` |
 | Unknown outcomes do not cause repeated submissions | `src/common/form.ts`, `src/utils/jde_messages.ts` | `submission_response.spec.ts`, `jde_messages.spec.ts` |
 
-Process features 01 through 15 map to their matching numbered page and step
-files. Session setup is shared. Process 02 covers sales entry only; the full
-sequence belongs in 00. The runtime continues to own cleanup, session isolation,
-loading checks and submission guards.
+Process features 01 through 15 describe their matching numbered page behavior.
+Session setup is shared. Process 02 covers sales entry only; the full sequence
+belongs in 00. The runtime continues to own cleanup, session isolation, loading
+checks and submission guards.
 
 ## Full workflow versus selected processes
 
@@ -73,6 +71,6 @@ Feature tags `@load_build`, `@approve_load`, `@allocate_freight` and
   runtime cases; use separate scenarios for materially different behavior.
 - Say submission acknowledgement when that is the evidence. Do not claim
   asynchronous job completion or a final load status without verification.
-- Keep process wording aligned with its optional step adapter. Changing these
-  files alone does not add or execute CI scenarios; update actual tests when
-  changing runtime behavior or adding coverage.
+- Keep process wording aligned with the live workflow implementation. Changing
+  these files alone does not add or execute CI scenarios; update actual tests
+  when changing runtime behavior or adding coverage.

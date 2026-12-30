@@ -138,21 +138,30 @@ internal sealed class DesktopWindow : Form
         if (server_uri == null) { message.Text = "Wait for local startup before closing."; return; }
         close_pending = true;
         web_view.Enabled = false;
+        string close_error = null;
         try {
             using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) }) {
                 client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", runtime_token);
                 using (var response = await client.PostAsync(new Uri(server_uri, "local/prepare_close"), new StringContent("{}", System.Text.Encoding.UTF8, "application/json"))) {
-                    if (!response.IsSuccessStatusCode) {
-                        MessageBox.Show(this, "A JDE operation is running. Keep VPN connected and wait for it to finish before closing.", "OTC Automation");
-                        return;
-                    }
+                    if (!response.IsSuccessStatusCode) close_error = "running";
                 }
             }
-            closing_approved = true;
-            Close();
+            if (close_error == null) {
+                closing_approved = true;
+                Close();
+            }
         } catch {
-            MessageBox.Show(this, "The runtime could not confirm it is safe to close. Wait for the current operation and try again.", "OTC Automation");
+            close_error = "unavailable";
         } finally { close_pending = false; web_view.Enabled = true; }
+        if (close_error == "running") await show_notification("Run still active", "A JDE operation is running. Keep VPN connected and wait for it to finish before closing.", "warning");
+        else if (close_error == "unavailable") await show_notification("Close is not available yet", "The runtime could not confirm it is safe to close. Wait for the current operation and try again.", "error");
+    }
+
+    private async Task show_notification(string title, string message, string type)
+    {
+        if (web_view.CoreWebView2 == null || web_view.IsDisposed) return;
+        var payload = new JavaScriptSerializer().Serialize(new { title = title, message = message, type = type });
+        await web_view.CoreWebView2.ExecuteScriptAsync("if (window.otc_notifications) window.otc_notifications.show(" + payload + ");");
     }
 
     private void stop_runtime()
@@ -337,11 +346,17 @@ internal sealed class DesktopWindow : Form
         }
     }
 
-    // Downloads use a native Save As dialog.
+    // Pick the native Save As filter from the actual download type so ZIP diagnostics stay ZIP files.
     private void choose_download_location(object sender, CoreWebView2DownloadStartingEventArgs args)
     {
         if (!belongs_to_service(web_view.Source.AbsoluteUri)) { args.Cancel = true; return; }
-        using (var dialog = new SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", FileName = "otc48_sample.xlsx", DefaultExt = "xlsx", AddExtension = true, OverwritePrompt = true })
+        bool is_diagnostics_zip = String.Equals(args.DownloadOperation.MimeType, "application/zip", StringComparison.OrdinalIgnoreCase) ||
+            args.DownloadOperation.Uri.EndsWith("/diagnostics.zip", StringComparison.OrdinalIgnoreCase);
+        using (var dialog = new SaveFileDialog {
+            Filter = is_diagnostics_zip ? "Developer diagnostics (*.zip)|*.zip" : "Excel workbook (*.xlsx)|*.xlsx",
+            FileName = is_diagnostics_zip ? "otc_run_diagnostics.zip" : "otc48_sample.xlsx",
+            DefaultExt = is_diagnostics_zip ? "zip" : "xlsx", AddExtension = true, OverwritePrompt = true
+        })
         {
             args.Handled = true;
             if (dialog.ShowDialog(this) != DialogResult.OK) args.Cancel = true;

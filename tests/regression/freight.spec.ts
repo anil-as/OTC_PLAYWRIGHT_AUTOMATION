@@ -8,14 +8,14 @@ import { run_freight_reports } from '../../src/workflows/otc/48/freight_reports'
 import { FreightReportInputsPage, read_first_freight_record } from '../../src/pages/otc/48/11_allocate_freight_to_revenue_business_unit';
 import { otc48_config } from '../../src/config/otc/48.config';
 
-for (const scenario of ['freight', 'reuse', 'reuse-error', 'reports', 'reports-reordered', 'missing-report-field', 'missing-order-field', 'ambiguous-order-field', 'warning', 'error', 'wrong-field'] as const) {
+for (const scenario of ['freight', 'locked-freight', 'reuse', 'reuse-error', 'reports', 'reports-reordered', 'missing-report-field', 'missing-order-field', 'ambiguous-order-field', 'warning', 'error', 'wrong-field'] as const) {
   test(`freight batch reports use current criteria without duplicate submission: ${scenario}`, async ({ page }) => {
     await page.route('http://jde.test/**', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
     await page.goto('http://jde.test/');
     await page.setContent('<button id="drop_mainmenu">Menu</button><label>Fast Path<input></label><iframe name="e1menuAppIframe"></iframe>');
     const frame = page.frames()[1];
     await frame.setContent(`<body><script>
-      window.submissions=[];window.criteria=[];window.warning_seen=false;window.closes=0;
+      window.submissions=[];window.criteria=[];window.warning_seen=false;window.closes=0;window.unlocks=0;
       function panel(){ return '<div id="jdeINYFE"></div>'; }
       function inquiry(){
         document.body.innerHTML='<label>Program ID<input id="program"></label><label>Version<input id="version" name="qbe1"></label><button aria-label="Select (Ctrl+Alt+S)" id="select">Select</button><button aria-label="Close (Ctrl+Alt+L)" id="close">Close</button><table id="records"></table>'+panel();
@@ -33,7 +33,8 @@ for (const scenario of ['freight', 'reuse', 'reuse-error', 'reports', 'reports-r
         const allocation_fields=${scenario === 'reports-reordered'}
           ? {1:'Billable/Payable (F4981) (BLPB) [BC]',2:'Document Type - Original (F4981) (ODCT) [BC]',3:'Freight Audit History Override Flag (F4981) (OVFH) [BC]',4:'Document (Order No, Invoice, etc.) (F4981) (DOCO) [BC]'}
           : {1:'Freight Audit History Override Flag (F4981) (OVFH) [BC]',2:${scenario === 'missing-report-field'}?'Order Type (F4981) (DCTO) [BC]':'Document Type - Original (F4981) (ODCT) [BC]',3:'Billable/Payable (F4981) (BLPB) [BC]',4:'Document (Order No, Invoice, etc.) (F4981) (DOCO) [BC]'};
-        const fields=window.program==='R4981'?{1:'Ship To',3:'Load Number'}:window.program==='R554982A'?allocation_fields:{6:'Document (Order No, Invoice, etc.) (F4211) (DOCO) [BC]'};
+        const freight_locked=${scenario === 'locked-freight'}&&window.program==='R4981';
+        const fields=window.program==='R4981'?(freight_locked?{1:'Ship To',2:'Shipment Status',3:'Load Number'}:{1:'Ship To',3:'Load Number'}):window.program==='R554982A'?allocation_fields:{6:'Document (Order No, Invoice, etc.) (F4211) (DOCO) [BC]'};
         function options(index,name){
           const label=(${scenario === 'wrong-field'}?'Wrong field':name).replaceAll(' ',String.fromCharCode(160));
           if((window.program==='R554982A'&&index==='4')||(window.program==='R554981A'&&index==='6')){
@@ -46,7 +47,18 @@ for (const scenario of ['freight', 'reuse', 'reuse-error', 'reports', 'reports-r
           }
           return '<option value="9">'+label+'</option>';
         }
-        document.body.innerHTML=Object.entries(fields).map(([index,name])=>'<select id="LeftOperand'+index+'">'+options(index,name)+'</select><select id="Comparison'+index+'"><option value="0">is equal to</option></select><select id="RightOperand'+index+'"><option value="old">Old</option><option value="Literal">Literal</option></select>').join('')+'<div id="dialog"></div><button aria-label="OK (Ctrl+Alt+O)" id="dataOk">OK</button>'+panel();
+        document.body.innerHTML=Object.entries(fields).map(([index,name])=>{
+          if(freight_locked&&(index==='2'||index==='1'&&!window.ship_to_unlocked))return '<table><tr><td><input type="checkbox" id="Select'+index+'"></td><td>'+name+'</td><td>Default '+index+'</td></tr></table>';
+          return '<select id="LeftOperand'+index+'">'+options(index,name)+'</select><select id="Comparison'+index+'"><option value="0">is equal to</option></select><select id="RightOperand'+index+'"><option value="old">Old</option><option value="Literal">Literal</option></select>';
+        }).join('')+(freight_locked?'<button id="advanced">Advanced</button>':'')+'<div id="dialog"></div><button aria-label="OK (Ctrl+Alt+O)" id="dataOk">OK</button>'+panel();
+        if(freight_locked)document.getElementById('advanced').onclick=()=>{
+          if(!document.getElementById('Select1').checked||document.getElementById('Select2').checked)throw new Error('Select only the locked Ship To clause');
+          document.body.innerHTML='<label>Locked<input type="checkbox" checked></label><button id="propertyOk" aria-label="OK (Ctrl+Alt+O)">OK</button>'+panel();
+          document.getElementById('propertyOk').onclick=()=>{
+            if(document.querySelector('input[type="checkbox"]').checked)throw new Error('Ship To must be unlocked');
+            window.ship_to_unlocked=true;window.unlocks++;data_selection();
+          };
+        };
         for(const operand of document.querySelectorAll('[id^="RightOperand"]'))operand.onchange=()=>{
           if(operand.value!=='Literal')return;document.getElementById('dataOk').hidden=true;document.getElementById('dialog').innerHTML='<input id="LITtf"><button id="literalOk" aria-label="OK (Ctrl+Alt+O)">OK</button>';
           function save_literal(){const value=document.getElementById('LITtf').value;operand.add(new Option(value.trim()||'Blank',value));operand.value=value;const field=document.getElementById(operand.id.replace('RightOperand','LeftOperand')).selectedOptions[0].textContent;window.criteria.push({program:window.program,row:operand.id,value,field});document.getElementById('dialog').innerHTML='';document.getElementById('dataOk').hidden=false;}
@@ -54,6 +66,7 @@ for (const scenario of ['freight', 'reuse', 'reuse-error', 'reports', 'reports-r
           document.getElementById('literalOk').onclick=save_literal;
         }
         document.getElementById('dataOk').onclick=()=>{
+          if(freight_locked&&(window.unlocks!==1||document.getElementById('RightOperand2')))throw new Error('Only Ship To may be unlocked');
           document.body.innerHTML='<label>Printer Name<input></label><button aria-label="OK (Ctrl+Alt+O)" id="print">OK</button>'+panel();
           document.getElementById('print').onclick=()=>{
             if(${scenario === 'error'}){document.getElementById('jdeINYFE').textContent='This form has 1 Errors 0 Warnings Invalid Version';return;}
@@ -112,6 +125,7 @@ for (const scenario of ['freight', 'reuse', 'reuse-error', 'reports', 'reports-r
     expect(state.submissions).toEqual(is_report
       ? [{ program: 'R554982A', version: 'ODC0002' }, { program: 'R554981A', version: 'SCH0001' }]
       : [{ program: 'R4981', version: 'ODC0001' }]);
+    if (scenario === 'locked-freight') expect(await frame.evaluate(() => (window as any).unlocks)).toBe(1);
     expect(state.criteria.map((c: any) => [c.row, c.value])).toEqual(scenario === 'reports-reordered'
       ? [['RightOperand1', 'B'], ['RightOperand2', 'S2'], ['RightOperand3', 'F'], ['RightOperand4', '987654'], ['RightOperand6', '987654']]
       : scenario === 'reports'

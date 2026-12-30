@@ -164,10 +164,10 @@ table(['Layer', 'Responsibility', 'Primary source'], [
     ['Reusable foundation', 'Forms, virtualized grids, selectors and sessions', 'src/common/{form,grid,locators,session}.ts'],
     ['Shared utilities', 'Loading, messages, Excel, dates, stock preparation and navigation', 'src/utils/'],
     ['Configuration', 'Active applications, versions, limits and workbook selection', 'src/config/otc/48.config.ts'],
-    ['Business-readable specifications', 'Numbered feature scenarios and matching step definitions', 'src/features/otc/48/ and src/steps/'],
+    ['Business-readable specifications', 'Numbered Gherkin scenarios validated as specifications', 'src/features/otc/48/'],
     ['Simulated regressions', 'Local fixtures that exercise automation behavior without JDE', 'tests/regression/'],
 ], [1500, 4200, 3660])
-paragraph('The root playwright.config.ts discovers the TypeScript workflow file. It does not configure a BDD generation/run pipeline. The .feature and .step.ts files document and implement business-readable steps, but their presence does not make every feature tag an independently runnable root test. The live catalog later in this document lists the actual executable entry points.')
+paragraph('The root playwright.config.ts discovers the TypeScript workflow file. It does not configure a BDD generation/run pipeline. The .feature files are business-readable specifications validated for Gherkin syntax and structure; runtime execution stays in the TypeScript Playwright workflows and tests. The live catalog later in this document lists the actual executable entry points.')
 heading('1.1 Technology and installation assumptions', 2)
 table(['Component', 'Declared dependency or behavior'], [(k, v) for k, v in package['devDependencies'].items()], [3500, 5860])
 paragraph('Dependencies above come from package.json and are declarations, not a claim about future latest releases. package-lock.json controls reproducible installation. The reviewed workstation reports Node v26.13.0 and npm 11.20.0. Use a Node runtime supporting process.loadEnvFile and the installed dependency engine requirements; TypeScript targets ES2022.')
@@ -201,7 +201,7 @@ steps([
     'Identify the process, required existing records, input sources, destination forms and expected acknowledgement. Resolve business rules not established by the recording against the existing workflow and operator requirements.',
     'Keep the original recording under the matching numbered process. Replace sample order/load values with runtime inputs or returned workflow results; keep active program IDs and versions in 48.config.ts.',
     'Implement or extend the matching page using the four shared foundation modules and shared loading/message handlers. Add explicit completion checks and preserve no-replay behavior.',
-    'Write business-readable feature scenarios and matching step definitions. Keep page actions reusable by the tagged TypeScript entry points.',
+    'Write business-readable feature specifications. Keep page actions in the tagged TypeScript entry points.',
     'Integrate the process into batch.ts or freight_reports.ts as appropriate, preserving data associations, session ownership, prerequisite gates and failure cleanup. Add a standalone tagged entry point only when its required inputs and dependencies are defined.',
     'Run type checking and relevant simulated regressions. Review live command discovery and validate against JDE only as authorized; a recording or generated file alone is not proof of correct execution.',
 ])
@@ -492,7 +492,7 @@ table(['Source', 'Use'], [
     ['playwright.config.ts / tests/regression/playwright.config.ts', 'Separate live and simulated test discovery/output configuration.'],
     ['src/config/otc/48.config.ts / src/utils/excel_reader.ts / root live tests', 'Supported input names and active application/version/limit configuration; local .env supplies private values.'],
     ['tests/otc/48/00_otc48_full_workflow.test.ts', 'Executable live case definitions, order of work and attachments.'],
-    ['src/features/otc/48/ / src/steps/ / src/pages/otc/48/', 'Business-readable specifications, step mapping and UI/business implementation.'],
+    ['src/features/otc/48/ / src/pages/otc/48/', 'Business-readable specifications and UI/business implementation.'],
     ['src/common/ / src/utils/ / src/workflows/otc/48/', 'Reusable foundations, shared operations and coordination.'],
     ['scripts/original_recordings/', 'Original recorded interactions; sample identifiers are not production test inputs.'],
 ], [4750, 4610])

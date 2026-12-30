@@ -393,8 +393,14 @@ export class LocalExecution {
   }
 
   /** Refuse sign-out while a running operation still owns these credentials. */
-  logout() {
+  async logout() {
     if (this.task) throw new ApiError(409, 'busy', 'Wait for the current operation to finish.');
+    // Switching accounts must not silently restore the previous user's saved
+    // credentials when the desktop application starts again.
+    this.task = Promise.resolve().then(() => this.vault?.clear());
+    try { await this.task; }
+    catch { throw new ApiError(503, 'credential_storage_unavailable', 'Could not remove saved credentials. Try logging out again before switching accounts.'); }
+    finally { this.task = undefined; }
     this.credentials = undefined;
     this.automatic_verification = false;
     this.verification_error = '';

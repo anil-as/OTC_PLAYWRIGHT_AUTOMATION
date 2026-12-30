@@ -6,13 +6,13 @@ import { FastpathPage } from '../../src/utils/fastpath';
 import { JdeForm } from '../../src/common/form';
 import { JdeMessageProcessor } from '../../src/utils/jde_messages';
 
-test('acknowledges a Record Reserved Find warning when the requested held row loaded', async ({ page }) => {
+test('refreshes a Record Reserved Find warning without pressing OK', async ({ page }) => {
   await page.setContent('<iframe name="e1menuAppIframe"></iframe>');
   const frame = page.frames()[1];
   await frame.setContent(`
     <div id="formHeading">Work With Held Orders</div>
     <div id="jdeINYFE"></div>
-    <form><input name="qbe0_1.3" aria-label="Order Number" value=""><button id="find" type="submit">Find</button></form>
+    <form><input name="qbe0_1.3" aria-label="Order Number" value=""><button id="find" type="submit" aria-label="Find (Ctrl+Alt+I)">Find</button></form>
     <button id="ok" aria-label="OK (Ctrl+Alt+O)">OK</button>
     <div id="jdeGridHeaderBack0_1"><table><tbody><tr id="hdrRow0_1"><td class="JSGridHeaderCell" colindex="2">Hd Cd</td></tr></tbody></table></div>
     <div id="jdeGridBack0_1"><table><tbody></tbody></table></div>
@@ -22,7 +22,9 @@ test('acknowledges a Record Reserved Find warning when the requested held row lo
         event.preventDefault();
         window.finds++;
         document.querySelector('#jdeGridBack0_1 tbody').innerHTML='<tr><td>482824</td><td>C1</td></tr>';
-        document.querySelector('#jdeINYFE').textContent='This form has 0 Errors 1 Warnings\\nIssues (click each label for more information):\\nRecord Reserved\\nPlease look for the highlighted fields';
+        document.querySelector('#jdeINYFE').textContent=window.finds < 3
+          ? 'This form has 0 Errors 1 Warnings\\nIssues (click each label for more information):\\nRecord Reserved\\nPlease look for the highlighted fields'
+          : 'This form has 0 Errors 0 Warnings';
       };
       document.querySelector('#ok').onclick=()=>window.acknowledgements++;
     </script>`);
@@ -32,7 +34,7 @@ test('acknowledges a Record Reserved Find warning when the requested held row lo
     JdeForm.prototype.submit_action = async function(action) { await action(); };
     await (new HoldReleasePage(page) as unknown as { find_order: (order: string) => Promise<void> }).find_order('482824');
     expect(await frame.evaluate(() => ({ finds: (window as any).finds, acknowledgements: (window as any).acknowledgements })))
-      .toEqual({ finds: 1, acknowledgements: 1 });
+      .toEqual({ finds: 3, acknowledgements: 0 });
   } finally {
     JdeForm.prototype.wait_for_idle = original.idle;
     JdeForm.prototype.submit_action = original.submit;
